@@ -81,7 +81,7 @@
         "LSUIElement": true
       },
       "identity": null,
-      "artifactName": "${productName}-jhj-${buildVersion}-mac-${arch}.${ext}"
+      "artifactName": "${productName}-${buildVersion}-mac-${arch}.${ext}"
     },
     "win": {
       "target": [
@@ -99,7 +99,7 @@
         }
       ],
       "icon": "build/icon.png",
-      "artifactName": "${productName}-jhj-${buildVersion}-windows-setup.${ext}"
+      "artifactName": "${productName}-${buildVersion}-windows-setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
