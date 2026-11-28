@@ -17,13 +17,47 @@
   background:url('shell.png') center / contain no-repeat; pointer-events:none;
 }
 [data-theme-pack="coral"] #stage #dock .shelf-group .tab.sec {
+  overflow:visible; height:76px; padding-block:0;
   background:var(--tc); color:var(--ti); border:1px solid #c7958c;
-  border-radius:17px 17px 11px 11px; height:92px; padding:21px 2px 4px;
+  border-radius:4px 4px 6px 6px;
 }
-[data-theme-pack="coral"] #stage #dock .shelf-group .tab.sec::before {
-  content:''; position:absolute; left:50%; right:auto; top:2px; margin:0 0 0 -9px; width:18px; height:21px;
-  background:url('peek.png') center / contain no-repeat; box-shadow:none; border-radius:0;
+[data-theme-pack="coral"] #stage #dock .shelf-group .tab.sec .k { justify-content:center; }
+[data-theme-pack="coral"] #stage.side-right #dock .shelf-group .sec { margin-left:var(--count-width); }
+[data-theme-pack="coral"] #stage.side-left #dock .shelf-group .sec { margin-right:var(--count-width); }
+[data-theme-pack="coral"] .section-count {
+  position:absolute; top:10px; box-sizing:border-box;
+  display:grid; place-items:center; writing-mode:horizontal-tb;
+  font:700 10px/1 var(--f-ui); font-variant-numeric:tabular-nums;
+  --shell-width:calc(var(--count-width) + 8px);
+  width:var(--shell-width);
+  height:22px;
+  isolation:isolate;
+  background:transparent;
+  color:var(--ti);
+}
+[data-theme-pack="coral"] .side-right .section-count { right:calc(100% - 8px); padding-right:5px; clip-path:inset(0 9px 0 0); --shell-turn:-90deg; }
+[data-theme-pack="coral"] .side-left .section-count { left:calc(100% - 8px); padding-left:13px; clip-path:inset(0 0 0 9px); --shell-turn:90deg; }
+[data-theme-pack="coral"] .section-count::before,
+[data-theme-pack="coral"] .section-count::after {
+  content:'';
+  position:absolute;
+  top:50%; left:50%;
+  width:22px; height:var(--shell-width);
+  transform:translate(-50%, -50%) rotate(var(--shell-turn));
+  pointer-events:none;
+}
+[data-theme-pack="coral"] .section-count::before {
+  z-index:-2;
+  background:color-mix(in srgb, var(--tc) 65%, #f2eeea);
+  mask:url('shell.png') center / 100% 100% no-repeat;
+}
+[data-theme-pack="coral"] .section-count::after {
+  z-index:-1;
+  background:url('shell.png') center / 100% 100% no-repeat;
+  filter:grayscale(1) contrast(1.55);
+  mix-blend-mode:multiply;
+  opacity:.38;
 }
 [data-theme-pack="coral"] #stage #dock .shelf-group .tab.sub {
-  border-radius:14px 14px 8px 8px; border-bottom:3px solid #d89387;
+  border-radius:4px 4px 6px 6px; border-bottom:3px solid #d89387;
 }

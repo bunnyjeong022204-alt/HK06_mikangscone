@@ -301,8 +301,12 @@ function renderTabs() {
   tools.append(h('button', { class: 'tab add', title:'새 메모', type: 'button', onclick: () => newNote(true, openSec ?? undefined), 'aria-label': '새 메모 만들기' }, h('span', { class: 'k', style: 'display:flex;align-items:center;gap:5px' }, iel('plus', 15), '새 메모')));
   for (const x of secs) {
     const list = notesIn(x.id).sort((a,b)=>editedAt(b)-editedAt(a)), c = secColor(x), exp = openSec === x.id;
-    const tab = h('button', { class: 'tab sec' + (exp ? ' exp' : '') + (list.some((n) => n.ring) ? ' ring' : ''), type: 'button', 'data-sec': x.id, 'aria-expanded': String(exp), title: `${x.name} · 메모 ${list.length}개 (눌러서 ${exp ? '접기' : '펼치기'})`, style: `--tc:${c.bg};--ti:${c.ink}`, onclick: () => toggleSection(x.id) },
-      h('span', { class: 'k' }, h('span', { class: 'sname' }, x.name), h('span', { class: 'cnt' }, String(list.length))));
+    const name = h('span', { class: 'sname' }, x.name);
+    const sectionLabel = themePack()?.id === 'coral'
+      ? [h('span', { class: 'k' }, name), h('span', { class: 'section-count' }, String(list.length))]
+      : [h('span', { class: 'k' }, name, h('span', { class: 'cnt' }, String(list.length)))];
+    const tab = h('button', { class: 'tab sec' + (exp ? ' exp' : '') + (list.some((n) => n.ring) ? ' ring' : ''), type: 'button', 'data-sec': x.id, 'aria-expanded': String(exp), title: `${x.name} · 메모 ${list.length}개 (눌러서 ${exp ? '접기' : '펼치기'})`, style: `--tc:${c.bg};--ti:${c.ink};--count-width:${Math.max(14, 6 + String(list.length).length * 7)}px`, onclick: () => toggleSection(x.id) },
+      ...sectionLabel);
     bindImageDrop(tab, () => null, () => newNote(false, x.id));
     const group = h('div',{class:'shelf-group'});
     dock.append(group); group.append(tab);
