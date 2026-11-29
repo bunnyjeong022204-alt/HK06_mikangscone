@@ -2781,6 +2781,7 @@ const wallPetFaces = {
   'pastel-octopus': [[136,301,26,19],[309,254,28,18]],
   'vintage-teddy': [[139,293,25,31],[290,259,25,31]],
   'basic-memoring': [[143,238,28,32],[288,206,28,31]],
+  'coral-otter': [],
   'block-dino': []
 };
 const wallPetImages = new Map();
