@@ -46,3 +46,8 @@
   box-shadow: 1px 1px 0 #35353533;
 }
 #bubble[data-speaker] :is(.who, .msg) { color: inherit; }
+
+:is(#bubble, .speech, .pet-briefing)[data-speaker="coral-otter"] {
+  font-family: "Gowun Dodum", sans-serif;
+  background: #edf7fc; color: #294b60; border: 1px solid #cb9790;
+}

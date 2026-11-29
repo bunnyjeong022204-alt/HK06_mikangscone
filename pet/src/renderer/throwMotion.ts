@@ -7,6 +7,11 @@ export const RELEASE_SAMPLE_WINDOW_MS = 160;
 const FLOOR_HOP_SPEED_LIMIT = 620;
 const GENTLE_THROW_SPEED_LIMIT = 1054;
 
+export function landingVolume(throwSpeed: number, landingSpeed: number): number {
+  const strength = Math.min(1, Math.max(throwSpeed / 2400, landingSpeed / 1450));
+  return 0.22 + 0.66 * strength;
+}
+
 export function landingReaction(throwSpeed: number, landingSpeed: number, wallSpeed = 0): 'hurt' | 'playful' | undefined {
   if (throwSpeed > GENTLE_THROW_SPEED_LIMIT) return 'hurt';
   if (throwSpeed > 0 && throwSpeed <= GENTLE_THROW_SPEED_LIMIT) {
@@ -59,13 +64,14 @@ export function releaseVelocity(samples: PointerSample[]): Vec2 {
 }
 
 export function advanceFlight(flight: Flight, dt: number, maxX: number, maxY: number) {
-  const vy = flight.velocity.y + 1350 * dt;
+  const gravity = 1350;
+  const vy = flight.velocity.y + gravity * dt;
   const x = flight.position.x + flight.velocity.x * dt;
   const y = flight.position.y + (vy + flight.velocity.y) * dt / 2;
   const crossesLeft = maxX > 0 && x <= 0 && flight.velocity.x < 0;
   const crossesRight = maxX > 0 && x >= maxX && flight.velocity.x > 0;
   const wall = crossesLeft ? 'left' : crossesRight ? 'right' : undefined;
-  const ceiling = y < 0;
+  const ceiling = y <= 0 && flight.velocity.y < 0;
   const landed = y >= maxY && vy >= 0;
   const hardLanding = landed && vy > 660;
   const hardBump = (wall && Math.abs(flight.velocity.x) > 460) || (ceiling && vy < -460);
@@ -75,6 +81,7 @@ export function advanceFlight(flight: Flight, dt: number, maxX: number, maxY: nu
     landed,
     wall,
     wallSpeed: wall ? Math.abs(flight.velocity.x) : 0,
+    ceilingSpeed: ceiling ? Math.sqrt(Math.max(0, flight.velocity.y ** 2 - 2 * gravity * flight.position.y)) : 0,
     landingSpeed: landed ? vy : 0,
     impact: hardLanding || hardBump,
     hardLanding,

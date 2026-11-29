@@ -118,19 +118,10 @@ function trayIcon() {
   if (IS_MAC) img.setTemplateImage(true);
   return img.isEmpty() ? nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png')).resize({ width: 18, height: 18 }) : img;
 }
-let overviewTips = [];
+let memoTips = [];
+const hiddenTips = require('../dist-pet/main/hidden-guides.json').filter(({ id }) =>
+  (!id.startsWith('windows:') || IS_WIN) && (!id.startsWith('mac:') || IS_MAC));
 let petGuides = true;
-function trayTips(items, path = []) {
-  return items.flatMap(item => {
-    if (!item.label || item.visible === false || item.enabled === false) return [];
-    const labels = [...path, item.label];
-    if (Array.isArray(item.submenu)) return trayTips(item.submenu, labels);
-    if (!item.click || item.checked) return [];
-    const name = labels.join(' → ');
-    const menu = IS_WIN ? '트레이의 PeeKit 아이콘을 우클릭해서' : '메뉴 막대의 PeeKit 아이콘에서';
-    return [{ id: 'tray:' + name, instruction: menu + ' ‘' + name + '’ 항목을 골라' }];
-  });
-}
 function buildTrayMenu() {
   const mode = (v, label) => ({ label, type: 'radio', checked: modeOverride === v, click: () => { modeOverride = v; send('cmd', 'mode:' + v); buildTrayMenu(); } });
   const items = [
@@ -150,7 +141,7 @@ function buildTrayMenu() {
     { label: '종료', role: 'quit' },
   ];
   tray.setContextMenu(Menu.buildFromTemplate(items));
-  petControls?.setFeatureTips([...overviewTips, ...trayTips(items)], petGuides);
+  petControls?.setFeatureTips([...memoTips, ...hiddenTips], petGuides);
 }
 async function openDroppedMacPhotos(paths) {
   const fs = require('node:fs/promises');
@@ -174,17 +165,17 @@ function createTray() {
   tray = new Tray(trayIcon());
   tray.setToolTip(IS_MAC ? 'PeeKit · 사진을 놓아 메모 만들기' : 'PeeKit');
   if (IS_MAC) {
-    tray.on('drop-files', (_event, files) => { void openDroppedMacPhotos(files); });
+    tray.on('drop-files', (_event, files) => { void openDroppedMacPhotos(files); }); // @pet-tip mac:tray-drop 맥에서는 메뉴 막대의 PeeKit 아이콘에 사진이나 선택한 글을 끌어다 놓아
     tray.on('drop-text', (_event, text) => {
       if (text.trim()) send('pet-content', { text: text.slice(0, 100000), imageUrl: '' });
     });
   }
   buildTrayMenu();
-  if (IS_WIN) tray.on('click', () => send('cmd', 'summon'));
+  if (IS_WIN) tray.on('click', () => send('cmd', 'summon')); // @pet-tip windows:tray-click 윈도우 알림 영역의 메모링 아이콘을 한 번 눌러 책갈피를 펼쳐
 }
 
 function registerShortcuts() {
-  globalShortcut.register('CommandOrControl+Shift+M', () => send('cmd', 'summon'));
+  globalShortcut.register('CommandOrControl+Shift+M', () => send('cmd', 'summon')); // @pet-tip app:summon 다른 창에서 책갈피를 열려면 윈도우는 Ctrl+Shift+M, 맥은 Command+Shift+M을 눌러
 }
 
 /* ───────── IPC ───────── */
@@ -223,8 +214,12 @@ ipcMain.on('memo-pet:show-briefing', (event, id, text) => {
   }
 });
 ipcMain.on('app:openData', () => shell.openPath(store.dir()));
-ipcMain.on('pet:perch', (event, id) => {
-  if (event.sender === win?.webContents && (id === null || typeof id === 'string')) petControls?.perch(id);
+ipcMain.on('pet:perch', (event, id, anchor) => {
+  if (event.sender !== win?.webContents || !(id === null || typeof id === 'string')) return;
+  const origin = win.getBounds();
+  const target = anchor && [anchor.x, anchor.y, anchor.width, anchor.height].every(Number.isFinite)
+    ? { x: origin.x + anchor.x, y: origin.y + anchor.y, width: anchor.width, height: anchor.height, silent: anchor.silent === true, dashboard: anchor.dashboard === true } : undefined;
+  petControls?.perch(id, target);
 });
 ipcMain.on('app:quit', () => app.quit());
 ipcMain.on('settings:apply', (event, s) => {
@@ -234,10 +229,10 @@ ipcMain.on('settings:apply', (event, s) => {
     if (tray && !Array.isArray(s.overviewCards)) buildTrayMenu();
   }
   if (Array.isArray(s.overviewCards)) {
-    overviewTips = s.overviewCards.filter(card => typeof card?.id === 'string' && typeof card.label === 'string')
-      .map(({ id, label }) => ({ id: 'board:' + id, instruction: '전체보기에서 ‘' + label + '’ 카드를 살펴' }));
+    if (Array.isArray(s.memoTips)) memoTips = s.memoTips.filter(tip => typeof tip?.id === 'string' && typeof tip.instruction === 'string');
     if (tray) buildTrayMenu();
   }
+  if (s.petVolume !== undefined) petControls?.setVolume(s.petVolume);
   if (s.petSize !== undefined) petControls?.setSize(s.petSize);
   if (event.sender === win?.webContents && typeof s.proPreview === 'boolean') {
     proPreview = (!app.isPackaged || DEMO) && s.proPreview;
@@ -301,6 +296,15 @@ ipcMain.handle('ai:summarize', async (_e, payload) => {
   if (!key) return { ok: false, reason: 'nokey' };
   try { return { ok: true, text: await ai.summarizeAll(key, payload || {}) }; }
   catch (e) { return { ok: false, reason: 'error', error: ai.describeError(e) }; }
+});
+const mentionNote = require('./note-chatter').createNoteChatter(
+  () => JSON.parse(require('node:fs').readFileSync(path.join(store.dir(), 'data.json'), 'utf8')),
+  () => ({openai:store.getKey('openai'), anthropic:store.getKey('anthropic')})
+);
+ipcMain.handle('pet:note-chatter', async (event, id) => {
+  const url = require('node:url').pathToFileURL(path.join(__dirname, '../dist-pet/renderer/index.html')).href;
+  if (event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url !== url || typeof id !== 'string') return '';
+  try { return await mentionNote(id); } catch { return ''; }
 });
 ipcMain.handle('ai:search-notes', async (event, payload) => {
   if (event.sender !== win?.webContents || typeof payload?.query !== 'string' || !Array.isArray(payload.notes)) {

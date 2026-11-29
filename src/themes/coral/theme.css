@@ -1,0 +1,123 @@
+.coral-otter-avatar { display:block; width:100%; height:100%; background:url('otter.png') center / contain no-repeat; }
+#bookmark-pet[data-species="coral-otter"]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('peek.png') right center / contain no-repeat;
+  pointer-events: none;
+}
+.side-left #bookmark-pet[data-species="coral-otter"]::before { transform: scaleX(-1); }
+:root[data-theme-pack="coral"] {
+  --f-ui: "Gowun Dodum", "Malgun Gothic", sans-serif;
+  --f-display: var(--f-ui);
+  --f-hand: var(--f-ui);
+  --mikkang-ink:#294855; --mikkang-muted:#526e7c; --mikkang-paper:#edf7fb;
+  --mikkang-surface:#f8fcff; --mikkang-line:#c3dce7; --mikkang-action:#386983;
+  --mikkang-sage:#9dc9da; --mikkang-sage-light:#deeff6; --glass:#f5fbfffa;
+  --cherry:#a34f47;
+}
+[data-theme-pack="coral"] #stage #dock .shelf-group .tab.sec {
+  background:var(--tc); color:var(--ti); border:1px solid #c7958c;
+  border-radius:4px 4px 6px 6px;
+}
+[data-theme-pack="coral"] #stage #dock .shelf-group .sec {
+  --shell-tab-width: max(19px, calc(var(--count-width) + 4px));
+}
+[data-theme-pack="coral"] #stage.side-right #dock .shelf-group .sec[aria-expanded="false"] { margin-left: var(--shell-tab-width); }
+[data-theme-pack="coral"] #stage.side-left #dock .shelf-group .sec[aria-expanded="false"] { margin-right: var(--shell-tab-width); }
+[data-theme-pack="coral"] .section-count {
+  top: 7px;
+  width: var(--shell-tab-width);
+  height: 21px;
+  isolation: isolate;
+  background: transparent;
+  color: var(--ti);
+  font: 600 12px/1.1 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+}
+[data-theme-pack="coral"] .section-count::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--tc) 75%, white);
+  border-radius: 5px 0 0 5px;
+}
+[data-theme-pack="coral"] .section-count::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  left: 100%;
+  bottom: calc(100% - 1px);
+  transform-origin: center bottom;
+  transform: translateX(-50%) rotate(-24deg);
+  width: 20px;
+  aspect-ratio: 14 / 10;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath fill='none' stroke='black' stroke-opacity='.34' stroke-width='.95' stroke-linecap='round' d='m3.7 3.9 1.8 3.4M7 2.4v4.7m3.3-3.2-1.8 3.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  background-color: color-mix(in srgb, var(--tc) 90%, var(--ti));
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath fill='white' d='M4.7 9.6 1 5.8C-.7 4.1.4 2 2.3 2.1 2.4.5 4.1 0 5.3.9 6-.4 8-.4 8.7.9 10 0 11.6.6 11.7 2.1 13.7 2 14.7 4.1 13 5.8L9.3 9.6Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+[data-theme-pack="coral"] .side-left .section-count::after {
+  left: 0;
+  transform: translateX(-50%) rotate(24deg);
+}
+[data-theme-pack="coral"] .side-right .section-count { right: 100%; }
+[data-theme-pack="coral"] .side-left .section-count { left: 100%; }
+[data-theme-pack="coral"] .side-left .section-count::before { transform: scaleX(-1); }
+[data-theme-pack="coral"] #stage #dock .shelf-group .tab.sub {
+  border-radius:4px 4px 6px 6px; border-bottom:3px solid #d89387;
+}
+
+/* Keep illustrations in their own layout boxes, including narrow section views. */
+:root[data-theme-pack="coral"] {
+  --reef-ink:#204d57;
+  --reef-coral:#ac4942;
+  --reef-peach:#ffc6ad;
+  --reef-foam:#def2ef;
+  --reef-pearl:#fffaf2;
+  --mikkang-action:#99483e;
+  --mikkang-muted:#526e70;
+}
+[data-theme-pack="coral"] .mikkang-overview {
+  background:linear-gradient(155deg,#d6efed,#edf6f1 65%,#fbe1cf);
+  border-color:#9ecac6; border-radius:20px;
+}
+[data-theme-pack="coral"] .overview-toolbar {
+  background:linear-gradient(90deg,#edf6f1ed,#edf6f183 55%,#edf6f1c9),
+    url('reef.webp') center 77% / cover no-repeat;
+  border-bottom-color:#a9cfca;
+}
+[data-theme-pack="coral"] .overview-toolbar h1 { color:var(--reef-ink); font-family:var(--f-ui); }
+[data-theme-pack="coral"] .overview-card {
+  border:1px solid #b8d5d0; background:#fffcf6; border-radius:15px;
+  box-shadow:0 3px 8px #2d666514;
+}
+[data-theme-pack="coral"] .overview-assistant { background:#fff3e8; border-color:#e5b4a1; }
+[data-theme-pack="coral"] .overview-today > div { background:#fffaf4; border-bottom:2px solid #edbda7; }
+[data-theme-pack="coral"] .overview-avatar { background:#d7eeec; border-color:#97c4bf; }
+[data-theme-pack="coral"] .overview-quick { background:#fffdf8; border-color:#dcb6a6; }
+[data-theme-pack="coral"] .overview-quick .overview-icon { flex:none; }
+[data-theme-pack="coral"] .upcoming-card {
+  --upcoming-accent:#f4a38c; --upcoming-day-bg:#e1f1ec; color:var(--reef-ink);
+}
+[data-theme-pack="coral"] .upcoming-day { font-family:var(--f-ui); }
+[data-theme-pack="coral"] .upcoming-dot { background:var(--reef-coral); }
+[data-theme-pack="coral"] .upcoming-event-dot { border-color:var(--reef-coral); }
+[data-theme-pack="coral"] .mikkang-overview .bgroup { border-top:1px dashed #dab4a6; padding-top:8px; }
+[data-theme-pack="coral"] .mikkang-overview .bgroup h3 { color:#834637; }
+[data-theme-pack="coral"] .letter-sender { background:#dceeea; border-color:#9cc6c1; }
+[data-theme-pack="coral"] .letter-paper { background:var(--reef-pearl); border-color:#d9b49c; }
+[data-theme-pack="coral"] .shelf-list { background:var(--reef-pearl); border-color:#c7a49b; }
+[data-theme-pack="coral"] .stage .sheet[data-paper="shell"] .card {
+  background:var(--pc,#f0f8f6); color:var(--pi,var(--reef-ink)); border:1px solid #b5cfc8;
+  border-radius:17px; box-shadow:0 5px 18px #204d5724;
+}
+[data-theme-pack="coral"] .basic-note-head {
+  gap:4px; padding:4px 8px; background:#f7c4ad; color:#59372c; border-bottom:1px solid #d8aa97;
+}
+[data-theme-pack="coral"] .basic-format { background:#e3f1ed; border-top:1px solid #bfd8d2; }
+[data-theme-pack="coral"] .sheet[data-paper="shell"]:not(.basic-note) :is(.backing,.paper,.clip,.orn) { display:none; }
+[data-theme-pack="coral"] .sheet[data-paper="shell"]:not(.basic-note) .content {
+  padding:20px 18px 28px; border-radius:inherit; border-top:8px solid #f1b7a3;
+}
+[data-theme-pack="coral"] .sheet[data-paper="shell"] .note-writing { color:var(--reef-ink); }

@@ -19,6 +19,7 @@ export const IPC = {
   PET_MENU_SPECIES: 'pet:menuSpecies',
   PET_MENU_ACTION: 'pet:menuAction',
   PET_DISMISSED: 'pet:dismissed',
+  VOLUME_CHANGED: 'pet:volume',
   SIZE_CHANGED: 'pet:size',
   DROP_CONTENT: 'pet:dropContent',
   PERCHED: 'pet:perched',
@@ -68,16 +69,18 @@ export interface FeatureTip { id: string; instruction: string }
 
 export interface PetAPI {
   onFeatureTips(callback: (tips: FeatureTip[], enabled: boolean) => void): void;
+  noteChatter(id: string): Promise<string>;
   ready(): void;
+  onVolumeChanged(callback: (percent: number) => void): void;
   onSizeChanged(callback: (size: number) => void): void;
   onSceneCommand(callback: (command: SceneCommand) => void): void;
   getPetMenuSpecies(): Promise<PetMenuSpecies[]>;
   runPetMenuAction(action: PetMenuAction): void;
-  onPerched(callback: (id: string | null) => void): void;
+  onPerched(callback: (id: string | null, target?: Rect & { silent?: boolean; dashboard?: boolean }) => void): void;
   sendContent(content: { imageUrl: string; text: string }): void;
   sendPhotos(photos: DroppedPhoto[]): void;
   photoError(message: string): void;
-  openBookmarks(anchor: Rect): void;
+  openBookmarks(anchor: Rect & { species: string }): void;
   openOverview(): void;
   requestBriefing(id: string): void;
   onBriefing(callback: (id: string, text: string) => void): void;

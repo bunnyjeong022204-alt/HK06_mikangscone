@@ -281,7 +281,7 @@
 .modal.boardwrap {
   place-items: center;
   grid-template-rows: minmax(0, 1fr);
-  padding: var(--space-4);
+  padding: clamp(48px, 9vh, 96px) var(--space-4) var(--space-4);
   background: transparent;
   pointer-events: none;
 }
@@ -731,3 +731,12 @@
   }
   .overview-slot[data-widget-card="schedule"] > .overview-card { height: auto; }
 }
+
+.overview-selection-scope { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.overview-selection-scope[hidden] { display:none; }
+.calendar-nav { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:4px; margin-top:8px; }
+.calendar-nav strong { text-align:center; font-size:14px; line-height:1.25; }
+.calendar-head-actions { display:flex; align-items:center; gap:8px; }
+.calendar-month .upcoming-day { min-height:32px; padding:2px; gap:1px; }
+.calendar-weekday { text-align:center; }
+.calendar-count { margin:10px 0 4px; font-weight:600; }

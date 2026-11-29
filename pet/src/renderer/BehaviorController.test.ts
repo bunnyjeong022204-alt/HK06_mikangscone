@@ -24,6 +24,22 @@ afterEach(() => {
 });
 
 describe('BehaviorController', () => {
+  it('stands in place after focus, then eases into an inward walk', () => {
+    const sm = new PetStateMachine();
+    const controller = new BehaviorController(sm, makeBehavior(), { x: 80, y: 0 }, () => ['sit'], 1);
+    controller.resumeFromFocus(-1, true);
+    controller.update(300, bounds, spriteWidth);
+    expect(sm.getState()).toBe('idle');
+    expect(controller.getPosition().x).toBe(80);
+    controller.update(60, bounds, spriteWidth);
+    expect(sm.getState()).toBe('walk');
+    controller.update(100, bounds, spriteWidth);
+    expect(controller.getPosition().x).toBeGreaterThan(75);
+    expect(controller.getPosition().x).toBeLessThan(80);
+    controller.update(300, bounds, spriteWidth);
+    controller.update(100, bounds, spriteWidth);
+    expect(controller.leavingFocus).toBe(false);
+  });
   it('can wake up and start walking after a sleeping phase', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
     const sm = new PetStateMachine();

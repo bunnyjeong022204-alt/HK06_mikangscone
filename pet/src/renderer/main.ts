@@ -6,14 +6,16 @@ import type { PetState } from '../shared/petState';
 import { PetStateMachine } from './PetStateMachine';
 import { AnimationController, type FrameRect } from './AnimationController';
 import { PetRenderer } from './PetRenderer';
+import { paintTurn, perchStep, turnDuration, turnSheet } from './turnSheets';
 import { PetEffects } from './PetEffects';
+import { playPetSound, preparePetSounds, setPetSoundVolume, warmPetSound } from './petSounds';
 import { PetQuickMenu } from './PetQuickMenu';
 import { EmptyRosterPaper } from './EmptyRosterPaper';
 import { FishingRig, type FishingPose } from './FishingRig';
 import { BehaviorController } from './BehaviorController';
-import { advanceFlight, landingReaction, launchVelocity, releaseVelocity, RELEASE_SAMPLE_WINDOW_MS, type PointerSample, type Flight } from './throwMotion';
+import { advanceFlight, landingVolume, landingReaction, launchVelocity, releaseVelocity, RELEASE_SAMPLE_WINDOW_MS, type PointerSample, type Flight } from './throwMotion';
 import type { Rect, Vec2 } from './types';
-import { FrameSizing, memoringPose, motionCue, personalityOf, poseFor, transitionPoses, type BodyBounds, type MotionCue, type SpritePose } from './petMotion';
+import { catFrontPose, FrameSizing, memoringPose, motionCue, personalityOf, poseFor, transitionPoses, type BodyBounds, type MotionCue, type SpritePose } from './petMotion';
 import { MAX_DROPPED_PHOTOS, MAX_PHOTO_DROP_BYTES, type DroppedPhoto } from '../shared/ipcContract';
 
 interface SpriteLayer {
@@ -44,9 +46,11 @@ interface Companion {
   pose?: SpritePose;
   mirror?: boolean;
   turnUntil?: number;
+  focusSpeed?: number;
   transition?: { from: SpriteLayer; start: number; duration: number; dominant?: SpriteLayer };
   nextCueAt: number;
   nextLookAt: number;
+  pendingResponse?: { at: number; run: (now: number) => void };
   pointerDistance: number;
   reactionUntil: number;
   chasing?: boolean;
@@ -57,7 +61,7 @@ interface Companion {
   inviteAfter?: number;
   meal?: 'photo' | 'text';
   looseBlockAt?: number;
-  lastThrow?: { speed: number; wallSpeed: number };
+  lastThrow?: { speed: number; wallSpeed: number; peakImpactSpeed: number; quietPlacement: boolean };
   sizing: FrameSizing;
   nextBurstAt?: number;
   firePending?: boolean;
@@ -145,7 +149,8 @@ async function main(): Promise<void> {
   let sceneReady = false;
   const gestureTips: FeatureTip[] = [];
   let appTips: FeatureTip[] = [];
-  let lastSoloWasTip = false;
+  const ordinaryLinesPerTip = 4;
+  let ordinaryLinesSinceTip = 0;
   const history = new TipHistory(localStorage);
   function onGesture<K extends keyof HTMLElementEventMap>(type: K, id: string, instruction: string, handler: (event: HTMLElementEventMap[K]) => void) {
     canvas.addEventListener(type, handler);
@@ -168,11 +173,90 @@ async function main(): Promise<void> {
   let previous = performance.now();
   let reply: { pet: Companion; text: string; at: number } | null = null;
   let pointer: Vec2 = { x: -1000, y: -1000 };
-  let held: { samples: PointerSample[]; pet: Companion; pointerId: number; start: Vec2; offset: Vec2; region: ReturnType<typeof faceRegion>; since: number; dragging: boolean } | null = null;
+  let held: { samples: PointerSample[]; pet: Companion; pointerId: number; start: Vec2; offset: Vec2; region: ReturnType<typeof faceRegion>; since: number; dragging: boolean; exitedFocus: boolean } | null = null;
   let rightPress: { pet: Companion; pointerId: number; timer: number; briefed: boolean } | null = null;
   let activeBriefing: { pet: Companion; until: number } | undefined;
   let perchedId: string | null = null;
-  window.petAPI.onPerched((id) => { perchedId = id; });
+  // One reversible timeline keeps a quick second click on the same arc.
+  const hopMs = 1200;
+  let hop: { pet: Companion; target: Rect & { silent?: boolean }; start: number; phase: number; direction: number; landingPending: boolean } | undefined;
+  const phaseAt = (motion: NonNullable<typeof hop>, now: number) =>
+    Math.max(0, Math.min(1, motion.phase + motion.direction * (now - motion.start) / hopMs));
+  let dashboardRail: Rect | undefined;
+  let dashboardStart = 0;
+  function paintDashboardWalk(pet: Companion, rail: Rect, elapsed: number, index: number, count: number) {
+    const clip = reducedMotion.matches ? pet.species.animations.idle : pet.species.animations.walk;
+    if (!clip || rail.width <= 0 || rail.y <= 0) return;
+    const size = Math.min(petSize, rail.y, rail.width);
+    const span = Math.max(1, rail.width - size);
+    const speed = pet.species.behavior.walkSpeedPxPerSec || 45;
+    const distance = span * ((index + 0.5) / count) + (reducedMotion.matches ? 0 : elapsed * speed / 1000);
+    const step = distance % (2 * span);
+    const left = step > span;
+    const n = Math.floor(elapsed * clip.fps / 1000) % clip.frameCount;
+    const facing = left ? 6 : 2;
+    const row = clip.sourceFrames?.[facing % clip.sourceFrames.length];
+    const frame = row?.[n % row.length] ?? { sx: n * clip.frameWidth, sy: 0, sw: clip.frameWidth, sh: clip.frameHeight };
+    const view = { ...clip, displaySize: size, sheet: left && clip.leftSheet || clip.sheet };
+    const mirror = !(left && clip.leftSheet) && (clip.mirrorWhen === 'always' || clip.mirrorWhen === (left ? 'left' : 'right'));
+    const scale = size / Math.max(frame.sw, frame.sh);
+    const foot = clip.bodyBounds?.[n]?.[3] ?? frame.sh;
+    const x = rail.x + (left ? 2 * span - step : step);
+    renderer.render(view, frame, { x, y: rail.y - size + (frame.sh - foot) * scale }, scale, undefined, undefined, size, mirror);
+  }
+  window.petAPI.onPerched((id, target) => {
+    if (target?.dashboard) {
+      if (!dashboardRail) dashboardStart = performance.now();
+      dashboardRail = target;
+      hop = undefined; perchedId = id;
+      return;
+    }
+    if (dashboardRail) { dashboardRail = undefined; hop = undefined; perchedId = id; return; }
+
+    if (id === perchedId) return;
+    const pet = pets.find(item => item.species.id === (id ?? perchedId));
+    const now = performance.now();
+    const phase = hop && hop.pet === pet ? phaseAt(hop, now) : id ? 0 : 1;
+    hop = target && pet && !reducedMotion.matches
+      ? { pet, target, phase, start: now, direction: id ? 1 : -1, landingPending: id ? phase < .61 : phase > .18 } : undefined;
+    if (target && !target.silent && pet && !hop) playPetSound(pet.species.id, !id && pet.species.id === 'mono-cat' ? 'perchLand' : 'land', .65);
+    if (id && target && !target.silent && pet && !hop && pet.species.id !== 'coral-otter') playPetSound(pet.species.id, 'bookmark');
+    perchedId = id;
+  });
+  function paintPerchHop(pet: Companion, target: Rect, phase: number, direction: number) {
+    if (phase >= .83) return;
+    const pos = petPosition(pet);
+    const footX = pos.x + petSize / 2, footY = pos.y + petSize;
+    const wallX = target.x + target.width / 2, wallY = target.y + target.height;
+    const outward = wallX > bounds.width / 2 ? 1 : -1;
+    const progress = Math.max(0, Math.min(1, (phase - .18) / .43));
+    const arc = Math.sin(Math.PI * progress);
+    const travel = progress * progress * (3 - 2 * progress);
+    const exit = Math.max(0, Math.min(1, (phase - .69) / .14));
+    const outside = outward > 0 ? bounds.width + target.width : -target.width;
+    const x = footX + (wallX - footX) * travel + (outside - wallX) * exit;
+    const y = footY + (wallY - footY) * travel - arc * Math.min(80, Math.max(0, Math.min(footY, wallY) - target.height));
+    const size = 1 + (target.height / petSize - 1) * travel;
+    const step = perchStep(phase, direction, pet.species.motions?.jump, pet.species.motions?.land, pet.species.animations.idle);
+    if (!step) return;
+    const { clip, index: n } = step;
+    const facing = (direction < 0 ? footX < wallX : wallX < footX) ? 6 : 2;
+    const row = clip.sourceFrames?.[facing % clip.sourceFrames.length];
+    const frame = row?.[n % row.length] ?? { sx: n * clip.frameWidth, sy: 0, sw: clip.frameWidth, sh: clip.frameHeight };
+    const left = facing === 6 && clip.leftSheet;
+    const view = left ? { ...clip, sheet: left } : clip;
+    const mirror = !left && (clip.mirrorWhen === 'always' || (clip.mirrorWhen === 'left' && facing === 6) || (clip.mirrorWhen === 'right' && facing === 2));
+    const squash = phase < .18 ? Math.sin(Math.PI * phase / .18) * (direction < 0 ? .10 : .18)
+      : phase >= .61 && phase < .69 ? Math.sin(Math.PI * (phase - .61) / .08) * .10 : 0;
+    const ctx = canvas.getContext('2d')!;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(arc * .09 * Math.sign(wallX - footX));
+    ctx.scale(size * (1 + squash * .48), size * (1 - squash));
+    renderer.render(view, frame, { x: -petSize / 2, y: -petSize }, pet.species.behavior.spriteScale, undefined,
+      undefined, petSize, mirror);
+    ctx.restore();
+  }
   let briefingHold: Companion | undefined;
 
   let briefingBounds: DOMRect | undefined;
@@ -202,14 +286,15 @@ async function main(): Promise<void> {
   let focusMode = localStorage.getItem('pet.focusMode') === 'on';
   let menuSpeaker: Companion | undefined;
   const focusLines: Record<string, string> = {
-    'mono-cat': '쓰는 동안 여기 있을게. 알람 오면 알려줄게, 냥.',
-    'block-dino': '자네, 천천히 쓰게. 알람이 오면 내가 알려 주겠네.',
-    'basic-memoring': '여기서 조용히 기다릴게요. 알람 시간에 만나요!',
-    'pastel-octopus': '여덟 팔 얌전히 모으고 기다릴게요. 알람은 챙길게요!',
-    'vintage-teddy': '주인님, 편히 쓰세요. 알람 시간이 되면 알려 드리겠습니다.',
+    'mono-cat': '집중할 땐 발소리도 살금살금이다냥.',
+    'block-dino': '집중하는 자넬 방해할 순 없지. 이만 비켜 주겠네.',
+    'coral-otter': '쉿… 나도 조용히 앉아 있는다요.',
+    'basic-memoring': '한 줄 더 쓰세요. 전 방해되지 않게 비켜 있을게요!',
+    'pastel-octopus': '앗, 집중 시간! 여덟 팔 쏙 모으고 비켜 갈게요.',
+    'vintage-teddy': '주인님, 편히 쓰세요. 조용히 자리를 비켜 드리겠습니다.',
   };
-  const petMenu = new PetQuickMenu(toggleToy, () => focusMode, () => {
-    focusMode = !focusMode;
+  function setFocusMode(enabled: boolean) {
+    focusMode = enabled;
     localStorage.setItem('pet.focusMode', focusMode ? 'on' : 'off');
     reply = null;
     schedule();
@@ -221,16 +306,28 @@ async function main(): Promise<void> {
         if (pet.flight || held?.pet === pet) continue;
         pet.toyPlay = undefined;
         pet.cue = undefined;
+        pet.paused = false;
+        pet.turnUntil = 0;
+        pet.reactionUntil = 0;
         pet.behavior.resumeAfterDrag();
+      }
+    } else {
+      for (const pet of pets) {
+        if (pet.bubble.hasAttribute('data-guide')) hush(pet);
+        if (pet.focusSpeed === undefined || pet.paused || pet.flight || pet.cue ||
+            held?.pet === pet || pet.species.id === perchedId || hop?.pet === pet) continue;
+        const inward = petPosition(pet).x + petSize / 2 >= bounds.width / 2 ? -1 : 1;
+        pet.behavior.resumeFromFocus(inward, pet.playbackKey === 'sit');
       }
     }
     if (focusMode && guidesEnabled && menuSpeaker && pets.includes(menuSpeaker)) {
-      say(menuSpeaker, focusLines[menuSpeaker.species.id] ?? focusLines['basic-memoring'], performance.now());
+      say(menuSpeaker, focusLines[menuSpeaker.species.id] ?? focusLines['basic-memoring'], performance.now(), false);
       menuSpeaker.bubble.setAttribute('data-guide', '');
     }
-  });
+  }
+  const petMenu = new PetQuickMenu(toggleToy, () => focusMode, () => setFocusMode(!focusMode));
   gestureTips.push({id:'pet:focus',instruction:'조용히 쓰고 싶으면 Shift를 누르고 나를 우클릭해서 집중 모드를 켜'},
-    {id:'pet:guide-setting',instruction:'기능 설명을 쉬고 싶으면 설정에서 펫 기능 가이드를 꺼'});
+    {id:'pet:guide-setting',instruction:'기능 설명을 쉬고 싶으면 설정에서 펫 기능 설명을 꺼'});
   const emptyPaper = new EmptyRosterPaper((anchor) => petMenu.open(anchor, false, false, true));
   const briefingCard = document.createElement('button');
   const briefingTitle = document.createElement('strong');
@@ -265,17 +362,23 @@ async function main(): Promise<void> {
     }
   });
   document.addEventListener('keydown', (event) => {
-    if (!event.defaultPrevented && event.key === 'Escape' && toyEnabled) toggleToy();
+    if (!event.defaultPrevented && event.key === 'Escape' && toyEnabled) toggleToy(); // @pet-tip pet:toy-exit 장난감을 가지고 놀다가 바로 치우려면 Esc를 눌러
   });
   canvas.addEventListener('wheel', (event) => {
     if (!toyEnabled || petMenu.isOpen || !toyOwner()?.species.fishingToy) return;
     event.preventDefault();
     toyPointer = { x: event.clientX, y: event.clientY };
     lastPointerAt = performance.now();
-    fishingRig.wheel((event.deltaY || event.deltaX) * (event.deltaMode === 1 ? 18 : 1));
+    fishingRig.wheel((event.deltaY || event.deltaX) * (event.deltaMode === 1 ? 18 : 1)); // @pet-tip pet:toy-wheel 까망이의 낚싯대 장난감을 켠 뒤 마우스를 움직이고 휠도 굴려
   }, { passive: false });
   const resting = (pet: Companion) => pet.state.getState() === 'sleep' || pet.cue?.key === 'doze';
+  function respond(pet: Companion, now: number, run: (now: number) => void) {
+    const delay = pet.species.behavior.reactionDelayMs ?? 0;
+    if (delay > 0) pet.pendingResponse = { at: now + delay, run };
+    else run(now);
+  }
   function hush(pet: Companion) {
+    pet.pendingResponse = undefined;
     if (reply?.pet === pet) reply = null;
     pet.bubble.removeAttribute('data-guide');
     pet.until = 0;
@@ -307,6 +410,10 @@ async function main(): Promise<void> {
   }
   function reactWithLine(pet: Companion, reaction: keyof typeof REACTION_LINES, now: number) {
     if (!chatter?.enabled || resting(pet)) return;
+    respond(pet, now, at => showReaction(pet, reaction, at));
+  }
+  function showReaction(pet: Companion, reaction: keyof typeof REACTION_LINES, now: number) {
+    if (!chatter?.enabled || resting(pet)) return;
     if (reply?.pet === pet) reply = null;
     const lines = pet.species.dialogue?.reactions?.[reaction];
     pet.bubble.removeAttribute('data-guide');
@@ -318,7 +425,7 @@ async function main(): Promise<void> {
     pet.bubble.hidden = false;
   }
   const canChat = (pet: Companion, now: number) =>
-    pet.species.id !== perchedId && !pet.flight && !pet.chasing && !resting(pet) && !pet.cue &&
+    !dashboardRail && pet.species.id !== perchedId && !pet.flight && !pet.chasing && !resting(pet) && !pet.cue &&
     held?.pet !== pet && now >= pet.reactionUntil && now >= (pet.turnUntil ?? 0);
   let pendingSchedule: { text: string; id: string; expires: number } | null = null;
   window.petAPI.onScheduleSpeech((text, id) => {
@@ -351,6 +458,7 @@ async function main(): Promise<void> {
       schedule();
     }
   });
+  window.petAPI.onVolumeChanged(setPetSoundVolume);
   window.petAPI.onSizeChanged((size) => {
     if (size === petSize) return;
     petSize = size;
@@ -373,6 +481,7 @@ async function main(): Promise<void> {
     briefingBounds = undefined;
     briefingCard.hidden = true;
     sceneReady = true;
+    hop = undefined;
     petMenu.close();
     toyEnabled = false;
     fishingPose = undefined;
@@ -381,6 +490,8 @@ async function main(): Promise<void> {
     const dismissed = new Set(loaded.dismissedIds);
     pets = [loaded, ...(loaded.companions ?? [])].filter(({ id }) => !dismissed.has(id)).map((original, index) => {
       const species = sizeSpecies(original);
+      preparePetSounds(species.id);
+      renderer.preload(turnSheet(species.id));
       renderer.preload(species.motions?.fireBreath);
       const state = new PetStateMachine();
       const animation = new AnimationController();
@@ -389,7 +500,7 @@ async function main(): Promise<void> {
       const x = floorX(startX, size);
       const patrolDirection = species.motions?.frontWalk && species.motions.backWalk ?
         (x > (bounds.width - size) / 2 ? 1 : -1) : undefined;
-      const walkEaseMs = species.id === 'basic-memoring' ? 280 : 0;
+      const walkEaseMs = species.id === 'basic-memoring' ? 280 : 200;
       const behavior = new BehaviorController(state, species.behavior, { x, y: 0 }, () => ['idle', 'sit', 'sleep'], patrolDirection, walkEaseMs);
       const bubble = document.createElement('div');
       bubble.dataset.speaker = species.id;
@@ -417,25 +528,38 @@ async function main(): Promise<void> {
     pets = pets.filter((pet) => pet !== departing);
     if (fishing && toyEnabled) toggleToy();
   });
+  let nextNoteChat = performance.now() + 10 * 60_000;
+  async function ambientTalk(pet: Companion, now: number) {
+    if (now < nextNoteChat) { talkToUser(pet, now); return; }
+    nextNoteChat = now + (15 + 10 * Math.random()) * 60_000;
+    const line = await window.petAPI.noteChatter(pet.species.id).catch(() => '');
+    const at = performance.now();
+    if (!pets.includes(pet) || focusMode || !chatter?.enabled || petMenu.isOpen || reply || pendingSchedule || document.hidden || !canChat(pet, at) || at < pet.until) return;
+    if (line) say(pet, line, at);
+    else talkToUser(pet, at);
+  }
   function talkToUser(pet: Companion, now: number) {
     if (!chatter?.enabled || !canChat(pet, now) || now < pet.until) return;
-    if (guidesEnabled && !focusMode && !lastSoloWasTip) {
+    if (guidesEnabled && !focusMode && ordinaryLinesSinceTip >= ordinaryLinesPerTip) {
       const tip = history.next([...gestureTips, ...appTips]);
       if (tip) {
-        say(pet, voiceTip(pet.species.id, tip.instruction), now);
+        say(pet, voiceTip(pet.species.id, tip), now);
         pet.bubble.setAttribute('data-guide', '');
-        lastSoloWasTip = true;
+        ordinaryLinesSinceTip = 0;
         return;
       }
     }
-    lastSoloWasTip = false;
+
     const lines = pet.species.dialogue?.solo;
     const line = random(lines?.length ? lines : chatter?.solo ?? []);
-    if (line) say(pet, line, now);
+    if (line) {
+      say(pet, line, now);
+      ordinaryLinesSinceTip = Math.min(ordinaryLinesPerTip, ordinaryLinesSinceTip + 1);
+    }
   }
   window.petAPI.ready();
   const hit = () => [...pets].reverse().find((pet) => {
-    if (pet.species.id === perchedId) return false;
+    if (dashboardRail || pet.species.id === perchedId || hop?.pet === pet) return false;
     const layer = pet.transition?.dominant;
     const def = layer?.clip ?? pet.clip;
     if (!def) return false;
@@ -459,7 +583,9 @@ async function main(): Promise<void> {
     target.toyPlay = undefined;
     target.state.transition('idle');
     hush(target);
-    cue(target, 'offer', performance.now(), pointer.x < petPosition(target).x + petSize / 2 ? -1 : 1);
+    respond(target, performance.now(), at => {
+      if (dropTarget === target && !target.flight) cue(target, 'offer', at, pointer.x < petPosition(target).x + petSize / 2 ? -1 : 1);
+    });
   }
   function receive(target: Companion, kind: 'photo' | 'text', side: -1 | 1) {
     if (!pets.includes(target) || target.flight || held?.pet === target) return;
@@ -467,8 +593,12 @@ async function main(): Promise<void> {
     target.state.transition('idle');
     const now = performance.now();
     hush(target);
-    cue(target, 'receive', now, side);
-    reactWithLine(target, kind, now);
+    respond(target, now, at => {
+      if (target.flight || held?.pet === target) return;
+      cue(target, 'receive', at, side);
+      playPetSound(target.species.id, 'receive', .55);
+      showReaction(target, kind, at);
+    });
   }
   function trackDrop(event: DragEvent) {
     if (!event.dataTransfer || !window.MemoDrop.accepts(event.dataTransfer)) return;
@@ -581,6 +711,9 @@ async function main(): Promise<void> {
     if (!event.isPrimary || held || rightPress || petMenu.isOpen || (event.button !== 0 && event.button !== 2)) return;
     pointer = { x: event.clientX, y: event.clientY };
     const pet = hit(); if (!pet) return;
+    warmPetSound();
+    const exitedFocus = focusMode;
+    if (exitedFocus) setFocusMode(false); // @pet-tip pet:unfocus 집중 모드에서 다시 놀고 싶으면 바탕화면의 펫을 한 번 눌러
     if (event.button === 2) {
       if (event.shiftKey) return;
       event.preventDefault();
@@ -602,7 +735,7 @@ async function main(): Promise<void> {
     }
     const offset = { x: pointer.x - pos.x, y: pointer.y - pos.y };
     held = { samples: [{ ...pointer, time: event.timeStamp }], pet, pointerId: event.pointerId, start: { ...pointer }, offset, region: faceRegion(offset),
-      since: performance.now(), dragging: false };
+      since: performance.now(), dragging: false, exitedFocus };
     if (pet.flight) { beginDrag(held); positionHeld(held); }
     canvas.setPointerCapture(event.pointerId);
   });
@@ -615,24 +748,28 @@ async function main(): Promise<void> {
         briefingHold = undefined;
         const pos = petPosition(pet);
         briefingBounds = undefined;
-        openBookmarks({ ...pos, width: petSize, height: petSize });
+        openBookmarks({ ...pos, width: petSize, height: petSize, species: pet.species.id });
       }
     }
     if (!held || (event instanceof PointerEvent && event.pointerId !== held.pointerId)) return;
     if (event instanceof PointerEvent && event.type === 'pointerup') moveHeld(event);
-    const { pet, dragging, offset, region, samples } = held;
+    const { pet, dragging, offset, region, samples, exitedFocus } = held;
     held = null;
     if (dragging && pet.flight) {
       hush(pet);
       const velocity = event.type === 'pointerup' ? releaseVelocity(samples) : { x: 0, y: 0 };
-      pet.lastThrow = { speed: Math.hypot(velocity.x, velocity.y), wallSpeed: 0 };
-      pet.flight.velocity = launchVelocity(velocity, bounds.height - petSize - pet.flight.position.y);
+      const height = bounds.height - petSize - pet.flight.position.y;
+      const speed = Math.hypot(velocity.x, velocity.y);
+      // Judge the hand gesture before the automatic floor hop adds velocity.
+      pet.lastThrow = { speed, wallSpeed: 0, peakImpactSpeed: 0, quietPlacement: height <= 20 && speed < 240 };
+      pet.flight.velocity = launchVelocity(velocity, height); // @pet-tip pet:throw 펫을 살며시 내려놓으려면 바닥 가까이에서 천천히, 멀리 보내려면 끌던 방향으로 빠르게 놓아
       cue(pet, 'fly', performance.now(), pet.facing >= 5 ? -1 : 1);
-    } else if (event.type === 'pointerup') {
+    } else if (event.type === 'pointerup' && !exitedFocus) {
       const now = performance.now();
       if (pet.chasing) return;
       if (pet.species.behavior.greeting && (pet.nextBurstAt ?? 0) > now) return;
-      pet.paused = !pet.paused;
+      pet.pendingResponse = undefined;
+      pet.paused = !pet.paused; // @pet-tip pet:pause 걷는 펫을 한 번 눌러 멈추고, 다시 걷게 하려면 한 번 더 눌러
       pet.cue = undefined;
       pet.state.transition('idle');
       if (!pet.paused || pet.chasing || (pet.nextBurstAt ?? 0) > now) return;
@@ -641,7 +778,7 @@ async function main(): Promise<void> {
         cue(pet, 'scratch', now, offset.x < petSize / 2 ? -1 : 1);
         return;
       }
-      const motion = FACE_MOTIONS[region].poke;
+      const motion = FACE_MOTIONS[region].poke; // @pet-tip pet:face 펫을 눌러 멈출 때 얼굴의 다른 곳도 톡 건드려
       if (pet.species.motions?.[motion]) {
         pet.state.transition('idle');
         cue(pet, motion, now);
@@ -649,14 +786,16 @@ async function main(): Promise<void> {
       }
       if (resting(pet)) return;
       pet.cue = undefined;
-      pet.state.transition('idle'); pet.behavior.react();
-      if (chatter?.enabled) talkToUser(pet, now);
+      respond(pet, now, at => {
+        pet.state.transition('idle'); pet.behavior.react();
+        if (chatter?.enabled) talkToUser(pet, at);
+      });
     }
   }
   window.addEventListener('pointerup', release);
   window.addEventListener('pointercancel', release);
   canvas.addEventListener('lostpointercapture', release);
-  canvas.addEventListener('dblclick', (event) => {
+  canvas.addEventListener('dblclick', (event) => { // @pet-tip pet:double 펫마다 다른 인사나 놀이를 보려면 바탕화면의 펫을 더블클릭해
     if (event.button !== 0 || held || petMenu.isOpen) return;
     pointer = { x: event.clientX, y: event.clientY };
     const pet = hit();
@@ -677,15 +816,19 @@ async function main(): Promise<void> {
       pet.cue = undefined;
       pet.state.transition('idle');
       hush(pet);
-      if (chatter?.enabled) say(pet, greeting.line, now, false);
-      const gesture = cue(pet, greeting.motion, now, side);
-      pet.firePending = greeting.motion === 'fireBreath';
-      pet.nextBurstAt = Math.max(now + 1000, gesture.end);
+      pet.nextBurstAt = now + (pet.species.behavior.reactionDelayMs ?? 0);
+      respond(pet, now, at => {
+        if (chatter?.enabled && greeting.motion !== 'fireBreath' && greeting.motion !== 'shellGift') say(pet, greeting.line, at, false);
+        const gesture = cue(pet, greeting.motion, at, side);
+        pet.firePending = greeting.motion === 'fireBreath';
+        if (!pet.firePending) playPetSound(pet.species.id, 'gesture', .65);
+        pet.nextBurstAt = Math.max(at + 1000, gesture.end);
+      });
       return;
     }
     if (!action) return;
     event.preventDefault();
-    if (action === 'chase') {
+    if (action === 'chase') { // @pet-tip cat:chase 까망이와 술래잡기를 하려면 더블클릭하고, 그만 놀고 싶을 때 한 번 더 더블클릭해
       if (pet.chasing) {
         stopHunt(pet);
       } else {
@@ -699,6 +842,7 @@ async function main(): Promise<void> {
         pet.state.transition('idle');
         if (chatter?.enabled) say(pet, '거기 서. 이번엔 내가 잡을 거야.', performance.now(), false);
         pet.chasing = true;
+        playPetSound(pet.species.id, 'gesture', .65);
       }
       return;
     }
@@ -722,6 +866,7 @@ async function main(): Promise<void> {
       x: pos.x + size * (action === 'fire' ? side < 0 ? .26 : .74 : .5),
       y: pos.y + size * (action === 'fire' ? .42 : action === 'ink' ? .64 : .27),
     }, side, now);
+    if (action === 'ink') playPetSound(pet.species.id, 'gesture', .46); // @pet-tip octopus:ink 문어가 먹물을 뿜는 모습을 보고 싶으면 문어를 더블클릭해
   });
   onGesture('contextmenu', 'pet:menu', '펫 메뉴가 궁금하면 Shift를 누른 채 나를 우클릭해', (event) => {
     event.preventDefault();
@@ -744,6 +889,12 @@ async function main(): Promise<void> {
       if (pet.missedSwipe && pet.species.motions?.groom) cue(pet, 'groom', now, active.side);
       else pet.cue = undefined;
       pet.nextSwipe = now + 650;
+      return;
+    }
+    if (active.key === 'shellGift') {
+      pet.cue = undefined;
+      const greeting = pet.species.behavior.greeting;
+      if (chatter?.enabled && greeting) say(pet, greeting.line, now, false);
       return;
     }
     if (active.key === 'land') pet.looseBlockAt = undefined;
@@ -888,12 +1039,15 @@ async function main(): Promise<void> {
     const distance = Math.hypot(pointer.x - after.x - size / 2, pointer.y - after.y - size / 2);
     const closer = Number.isFinite(pet.pointerDistance) ? pet.pointerDistance - distance : 0;
     pet.pointerDistance = distance;
-    if (state !== 'idle' || !onFloor) return;
+    if (state !== 'idle' || !onFloor || pet.pendingResponse) return;
     const settledProfile = pet.species.motions?.sideIdle && (pet.facing === 2 || pet.facing === 6);
     if ((!settledProfile || now - lastPointerAt <= 120) && now >= pet.nextLookAt && distance < size * 1.55 && closer > 3) {
       const looking = pointer.x < after.x + size / 2 ? -1 : 1;
-      cue(pet, closer > 27 ? 'startle' : 'look', now, looking);
-      pet.facing = looking < 0 ? 6 : 2;
+      respond(pet, now, at => {
+        if (pet.flight || held?.pet === pet || pet.cue) return;
+        cue(pet, closer > 27 ? 'startle' : 'look', at, looking);
+        pet.facing = looking < 0 ? 6 : 2;
+      });
       pet.nextLookAt = now + (personality === 'cautious' ? 2600 : 4400);
     } else if (!settledProfile && personality === 'curious' && now >= pet.nextCueAt) {
       cue(pet, 'curious', now, side);
@@ -915,8 +1069,11 @@ async function main(): Promise<void> {
           left.y + petSize >= bounds.height - 1 && right.y + petSize >= bounds.height - 1;
       });
       if (!b) continue;
-      cue(a, 'meet', now, 1);
-      cue(b, 'meet', now, -1);
+      for (const [pet, side] of [[a, 1], [b, -1]] as const) {
+        if (!pet.pendingResponse) respond(pet, now, at => {
+          if (!pet.flight && !pet.cue && held?.pet !== pet) cue(pet, 'meet', at, side);
+        });
+      }
       const yielding = personalityOf(a.species) === 'curious' ? a : b;
       yielding.behavior.turnAround();
       nextEncounter = now + 9000;
@@ -925,7 +1082,9 @@ async function main(): Promise<void> {
   }
 
   function updateMouseTarget() {
-    hoveredPet = hit();
+    const target = hit();
+    if (target && target !== hoveredPet) warmPetSound();
+    hoveredPet = target;
     const overBriefing = !!activeBriefing && !!briefingBounds &&
       pointer.x >= briefingBounds.left && pointer.x <= briefingBounds.right &&
       pointer.y >= briefingBounds.top && pointer.y <= briefingBounds.bottom;
@@ -993,7 +1152,7 @@ async function main(): Promise<void> {
     if (pet.cue?.key === 'highFive') {
       const tip = pet.cue.side < 0 ? .13 : .87;
       if (!nearby) pet.cue = undefined;
-      else if (now - pet.cue.start > 160 && Math.hypot(x - tip, y - .59) < .15) {
+      else if (now - pet.cue.start > 160 && Math.hypot(x - tip, y - .59) < .15) { // @pet-tip pet:high-five 문어 옆에 커서를 가만히 두었다가 문어가 팔을 내밀면 그 끝에 커서를 대어
         const side = pet.cue.side;
         pet.cue = undefined;
         if (chatter?.enabled) say(pet, '짝! 손끝이 딱 맞았어요!', now, false);
@@ -1014,7 +1173,7 @@ async function main(): Promise<void> {
     }
     if (now - invitation.since < (octopus ? 430 : 950)) return;
     pet.state.transition('idle');
-    if (!octopus && chatter?.enabled) say(pet, '주인님, 차가 식기 전에 드시지요.', now, false);
+    if (!octopus && chatter?.enabled) say(pet, '주인님, 차가 식기 전에 드시지요.', now, false); // @pet-tip pet:tea 곰돌이가 서 있을 때 바로 옆에 커서를 잠시 멈추고 차를 권하는 모습을 기다려
     cue(pet, octopus ? 'highFive' : 'tea', now, dx < 0 ? -1 : 1);
     pet.invitation = undefined;
     pet.inviteAfter = now + (octopus ? 4500 : 18000);
@@ -1056,7 +1215,7 @@ async function main(): Promise<void> {
     if (!focusMode && chatter?.enabled && pets.length && now >= nextChat && !held && !reply) {
       const available = pets.filter((pet) => canChat(pet, now));
       if (available.length > 1 && Math.random() < 0.55) converse(available[0], available[1], now);
-      else if (available.length) talkToUser(random(available), now);
+      else if (available.length) void ambientTalk(random(available), now);
       if (available.length) schedule();
       else nextChat = now + 1500;
     }
@@ -1067,23 +1226,52 @@ async function main(): Promise<void> {
     }
     briefingCard.hidden = !activeBriefing;
     for (const pet of pets) {
-      if (pet.species.id === perchedId) { pet.bubble.hidden = true; continue; }
+      if (dashboardRail) { pet.bubble.hidden = true; paintDashboardWalk(pet, dashboardRail, now - dashboardStart, pets.indexOf(pet), pets.length); continue; }
+      if (hop?.pet === pet) {
+        const phase = phaseAt(hop, now);
+        pet.bubble.hidden = true;
+        paintPerchHop(pet, hop.target, phase, hop.direction);
+        if (hop.landingPending && (hop.direction > 0 ? phase >= .61 : phase <= .18)) {
+          hop.landingPending = false;
+          if (!hop.target.silent) playPetSound(pet.species.id, hop.direction < 0 && pet.species.id === 'mono-cat' ? 'perchLand' : 'land', .65);
+        }
+        if (phase === (hop.direction > 0 ? 1 : 0)) {
+          if (!hop.target.silent && hop.direction > 0 && pet.species.id !== 'coral-otter') playPetSound(pet.species.id, 'bookmark');
+          hop = undefined;
+        }
+        continue;
+      }
+      if (pet.species.id === perchedId) { pet.pendingResponse = undefined; pet.bubble.hidden = true; continue; }
+      const pending = pet.pendingResponse;
+      if (pending && now >= pending.at) {
+        pet.pendingResponse = undefined;
+        if (!petMenu.isOpen && !hop && !focusMode) pending.run(now);
+      }
       finishCue(pet, now);
-      if (!focusMode) invitePointer(pet, now);
+      if (!focusMode && !pet.behavior.leavingFocus) invitePointer(pet, now);
       const scale = pet.species.behavior.spriteScale;
       const before = petPosition(pet);
       const previousState = pet.state.getState();
+      let focusPose: 'walk' | 'sit' | undefined;
       if (pet.flight) {
         const braced = pet.cue?.key === 'wallCling' || pet.cue?.key === 'wallImpact';
         if (held?.pet !== pet && !braced) {
           const step = advanceFlight(pet.flight, delta / 1000, Math.max(0, bounds.width - petSize), Math.max(0, bounds.height - petSize));
           pet.flight = step;
-          if (step.wall && pet.lastThrow) pet.lastThrow.wallSpeed = Math.max(pet.lastThrow.wallSpeed, step.wallSpeed);
+          const impactSpeed = Math.max(step.wallSpeed, step.ceilingSpeed);
+          if (impactSpeed > 0 && pet.lastThrow) {
+            pet.lastThrow.wallSpeed = Math.max(pet.lastThrow.wallSpeed, step.wallSpeed);
+            pet.lastThrow.peakImpactSpeed = Math.max(pet.lastThrow.peakImpactSpeed, impactSpeed);
+            const volume = impactSpeed / Math.max(900, pet.lastThrow.peakImpactSpeed);
+            if (!pet.lastThrow.quietPlacement && (pet.species.id !== 'coral-otter' || impactSpeed >= 240)) {
+              playPetSound(pet.species.id, 'wall', volume);
+            }
+          }
           if (step.wall && !step.landed) {
             const side = step.wall === 'left' ? -1 : 1;
             const strength = Math.min(1, step.wallSpeed / 1800);
-            if (pet.species.motions?.wallImpact?.splitBlock && step.wallSpeed >= 900) pet.looseBlockAt = now;
-            if (pet.species.id === 'pastel-octopus' && pet.species.motions?.wallCling) {
+            if (pet.species.motions?.wallImpact?.splitBlock && step.wallSpeed >= 900) pet.looseBlockAt = now; // @pet-tip dino:blocks 블록 공룡을 벽 쪽으로 빠르게 던져 블록이 잠깐 풀렸다 붙는 모습을 살펴
+            if (pet.species.motions?.wallCling) {
               const contact = motionCue(pet.species, 'wallCling', now, side, strength);
               contact.end = now + 340 - 190 * strength;
               pet.cue = contact;
@@ -1104,6 +1292,9 @@ async function main(): Promise<void> {
             cue(pet, 'landPrepare', now, pet.cue.side);
           }
           if (step.landed) {
+            if (pet.lastThrow && !pet.lastThrow.quietPlacement && step.landingSpeed >= 300) {
+              playPetSound(pet.species.id, 'land', landingVolume(pet.lastThrow.speed, step.landingSpeed));
+            }
             pet.behavior.setPosition({ x: step.position.x, y: 0 });
             pet.flight = undefined;
             pet.behavior.resumeAfterDrag();
@@ -1122,16 +1313,35 @@ async function main(): Promise<void> {
       } else if (!pet.paused && rightPress?.pet !== pet && !fileDrag && pet.chasing && held?.pet !== pet) {
         followCursor(pet, delta, now);
       } else if (!pet.paused && rightPress?.pet !== pet && !fileDrag && playWithToy(pet, now, delta)) { /* Toy pose drives position while active. */ }
+      else if (focusMode && !pet.paused && !fileDrag && held?.pet !== pet && rightPress?.pet !== pet && !pet.cue) {
+        const spacing = Math.min(petSize * 0.82, Math.max(0, bounds.width - petSize - 24) / Math.max(1, pets.length - 1));
+        const target = floorX(bounds.width - petSize - 4 - pets.indexOf(pet) * spacing, petSize);
+        const gap = target - before.x;
+        const stride = pet.species.behavior.walkSpeedPxPerSec;
+        const cruise = stride * 1.5;
+        const acceleration = cruise * 3.5;
+        const speed = Math.min(cruise, (pet.focusSpeed ?? 0) + acceleration * delta / 1000,
+          Math.sqrt(2 * acceleration * Math.abs(gap)));
+        pet.focusSpeed = speed;
+        const step = Math.min(Math.abs(gap), speed * delta / 1000);
+        if (step > 0) pet.behavior.setPosition({ x: before.x + Math.sign(gap) * step, y: 0 });
+        focusPose = step > 0 ? 'walk' : 'sit';
+      }
       else if (!focusMode && !pet.paused && !fileDrag && held?.pet !== pet && !pet.cue && now >= pet.speakingUntil && now >= (pet.turnUntil ?? 0)) {
         const size = petSize;
         pet.behavior.update(delta, { x: 0, y: 0, width: Math.max(bounds.width, size), height: bounds.height }, size);
-        cueForMovement(pet, now, petPosition(pet), previousState);
+        if (!pet.behavior.leavingFocus) cueForMovement(pet, now, petPosition(pet), previousState);
       }
       const after = petPosition(pet);
       const dx = after.x - before.x;
       const dy = after.y - before.y;
       const previousFacing = pet.facing;
-      if (pet.toyPlay) pet.facing = pet.toyPlay.side < 0 ? 6 : 2;
+      if (!focusPose) pet.focusSpeed = undefined;
+      if (focusPose === 'sit') pet.facing = 0;
+      else if (pet.behavior.leavingFocus && pet.state.getState() === 'walk' && previousState !== 'walk') {
+        pet.facing = before.x + petSize / 2 >= bounds.width / 2 ? 6 : 2;
+      }
+      else if (pet.toyPlay) pet.facing = pet.toyPlay.side < 0 ? 6 : 2;
       else if (pet.cue && ['fireBreath', 'scratch', 'highFive', 'groom', 'stalk', 'offer', 'receive', 'tea'].includes(pet.cue.key)) pet.facing = pet.cue.side < 0 ? 6 : 2;
       else if (pet.cue?.key === 'wallImpact' || pet.cue?.key === 'wallCling' || pet.cue?.key === 'wallFall' ||
           pet.cue?.key === 'landPrepare' || (pet.cue?.key === 'land' && pet.species.motions?.landPrepare)) {
@@ -1141,9 +1351,9 @@ async function main(): Promise<void> {
       else if (Math.abs(dy) > 0.01) pet.facing = dy < 0 ? 4 : 0;
       const state = pet.state.getState();
       if (!pet.cue && state === 'walk' && previousState === 'walk' && Math.abs(previousFacing - pet.facing) === 4 &&
-          (previousFacing === 2 || previousFacing === 6) && !reducedMotion.matches) pet.turnUntil = now + 190;
+          (previousFacing === 2 || previousFacing === 6) && !reducedMotion.matches) pet.turnUntil = now + (turnSheet(pet.species.id) ? turnDuration : 190);
       const turning = !pet.cue && state === 'walk' && now < (pet.turnUntil ?? 0);
-      const displayState = (focusMode && !pet.chasing && state === 'walk') || turning || (state === 'walk' && now < pet.speakingUntil) ? 'idle' : state;
+      const displayState = focusPose ?? (turning || (state === 'walk' && now < pet.speakingUntil) ? 'idle' : state);
       const sideIdle = !turning && (displayState === 'idle' || displayState === 'sit') &&
         (pet.facing === 2 || pet.facing === 6) && pet.species.motions?.sideIdle;
       const playback = pet.cue?.key ?? (sideIdle ? 'sideIdle' : displayState);
@@ -1154,7 +1364,8 @@ async function main(): Promise<void> {
       const changedClip = pet.playbackKey !== playback;
       if (changedClip) {
         const old = pet.clip;
-        const restChange = playback === 'sleep' || playback === 'doze' || playback === 'wake' || pet.playbackKey === 'wake';
+        const restChange = focusPose === 'sit' || (pet.behavior.leavingFocus && pet.playbackKey === 'sit') ||
+          playback === 'sleep' || playback === 'doze' || playback === 'wake' || pet.playbackKey === 'wake';
         const oldBounds = old?.bodyBounds;
         const immediate = playback === 'land' || playback === 'petBump' || playback === 'ouch' ||
           playback === 'jump' || playback === 'fireBreath' || playback === 'recover';
@@ -1168,6 +1379,13 @@ async function main(): Promise<void> {
         } : undefined;
         const settling = pet.species.animations.idle?.matchWalkHeight && (playback === 'doze' || playback === 'wake');
         pet.transition = from ? { from, start: now, duration: settling ? 480 : restChange ? 290 : 165 } : undefined;
+        if (pet.transition && turnSheet(pet.species.id) &&
+            (pet.species.id !== 'block-dino' || !!from?.mirror !== (pet.facing >= 5))) {
+          const { idle, walk } = pet.species.animations;
+          if ((old === walk && def === idle) || (old === idle && def === walk)) {
+            pet.transition.duration = turnDuration;
+          }
+        }
         pet.clip = def;
         pet.playbackKey = playback;
         pet.playbackStartedAt = now;
@@ -1175,8 +1393,11 @@ async function main(): Promise<void> {
       } else {
         const rate = pet.cue?.key === 'wallImpact' && pet.species.motions?.wallImpact
           ? 1000 * def.frameCount / def.fps / (pet.cue.end - pet.cue.start)
-          : held?.pet === pet && held.dragging ? 0.48 : isMemoring && playback === 'walk' ? pace : 1;
-        pet.animation.update(delta * rate);
+          : focusPose === 'sit' ? 0
+          : focusPose === 'walk' ? Math.abs(dx) / Math.max(0.01, pet.species.behavior.walkSpeedPxPerSec * delta / 1000)
+          : held?.pet === pet && held.dragging ? 0.48 : playback === 'walk' ? pace : 1;
+        const turningFrames = pet.transition?.duration === turnDuration && now - pet.transition.start < turnDuration;
+        if (!turningFrames) pet.animation.update(delta * rate);
       }
       if (!pet.cue && pet.state.getState() === 'react' && pet.animation.isFinished()) pet.behavior.endReaction();
       const frame = pet.animation.getCurrentFrameRect(turning ? 0 : pet.facing);
@@ -1184,7 +1405,7 @@ async function main(): Promise<void> {
       const age = now - pet.playbackStartedAt;
       let pose = isMemoring && (pet.cue?.key === 'land' || !pet.cue) ? (reducedMotion.matches
         ? undefined
-        : memoringPose(displayState, displayState === 'walk' && !pet.cue ? pet.animation.playbackElapsedMs : age, petSize, pace, grip, pet.cue))
+        : memoringPose(displayState, focusPose === 'sit' ? 0 : displayState === 'walk' && !pet.cue ? pet.animation.playbackElapsedMs : age, petSize, pace, grip, pet.cue))
         : pet.cue && poseFor(pet.cue, now, pet.species);
       const leftSheet = pet.facing >= 5 ? def.leftSheet : undefined;
       const mirror = !leftSheet && (def.mirrorWhen === 'always' || (def.mirrorWhen === 'left' ? pet.facing >= 5 : def.mirrorWhen === 'right' && pet.cue?.side === 1));
@@ -1195,6 +1416,17 @@ async function main(): Promise<void> {
       }
       const body = def.bodyBounds?.[pet.animation.currentFrameIndex] ?? def.bodyBounds?.[0];
       const clips = pet.species.animations;
+      const rising = pet.behavior.riseProgress;
+      if (rising !== undefined && !clips.sit && !pet.cue && !grip && !reducedMotion.matches) {
+        // These pets share their seated and idle drawing. Shift weight around the feet before turning.
+        const push = Math.sin(Math.PI * rising);
+        const inward = after.x + petSize / 2 >= bounds.width / 2 ? -1 : 1;
+        pose = { scaleX: 1 - push * .025, scaleY: 1 + push * .045, tilt: inward * push * .035, lift: 0 };
+      }
+      if (pet.species.id === 'mono-cat' && body &&
+          (def === clips.idle || def === clips.react || def === pet.species.motions?.frontWalk)) {
+        pose = catFrontPose(pose, petSize - body[3] * scale, age, pet.facing === 6 ? -1 : 1, reducedMotion.matches);
+      }
       // Seated drawings inherit the standing artwork's scale so the knees can still bend.
       const seated = (def === clips.sit || def === clips.sleep) && clips.idle?.matchWalkHeight;
       const scaleReference = seated ? clips.idle?.bodyBounds?.[0] : def.matchWalkHeight ? body : undefined;
@@ -1236,7 +1468,7 @@ async function main(): Promise<void> {
       } else if (!blending) pet.sizing.observe(body, pose);
       pet.pose = pose;
       pet.mirror = mirror;
-      const view = leftSheet ? { ...def, sheet: leftSheet } : def;
+      const view = focusPose === 'sit' && def.motion ? { ...def, motion: undefined } : leftSheet ? { ...def, sheet: leftSheet } : def;
       const pos = after;
       const airborne = pet.flight && held?.pet !== pet;
       const showSpeech = (!airborne || now < pet.reactionUntil) && activeBriefing?.pet !== pet && !resting(pet) && now < pet.until;
@@ -1268,14 +1500,17 @@ async function main(): Promise<void> {
           pet.pose = fitted?.to ?? pose;
           // Switch at matching geometry. Blending two faces here would show two pairs of eyes.
           const showPrevious = progress < .5;
-          if (fitted) {
+          const turnIn = previous.clip.sheet === clips.walk?.sheet && def === clips.idle;
+          const turnOut = previous.clip.sheet === clips.idle?.sheet && def === clips.walk;
+          const painted = (turnIn || turnOut) && paintTurn(renderer, pet.species, turnIn, !!previous.mirror, !!mirror, progress, pos, scale, petSize);
+          if (!painted && fitted) {
             if (showPrevious) renderer.render(previous.clip, previous.frame, pos, scale, undefined, oldPose, petSize, previous.mirror);
             else {
               if (bounds) pet.pose = pet.sizing.apply(bounds, pet.pose, now, Math.min(100, 850 / def.fps),
                 false, petSize - bounds[3] * scale);
               renderer.render(view, frame, pos, scale, undefined, pet.pose, petSize, mirror, 1, mouth);
             }
-          } else {
+          } else if (!painted) {
             renderer.render(previous.clip, previous.frame, pos, scale, undefined, oldPose, petSize, previous.mirror, Math.min(1, 2 * (1 - progress)));
             renderer.render(view, frame, pos, scale, undefined, pet.pose, petSize, mirror, Math.min(1, 2 * progress), mouth);
           }
@@ -1309,6 +1544,12 @@ async function main(): Promise<void> {
             y: pos.y + size * mouth.y,
           }, side, now);
           pet.firePending = false;
+          const greeting = pet.species.behavior.greeting;
+          playPetSound(pet.species.id, 'gesture', .65, () => {
+            if (greeting?.motion === 'fireBreath' && chatter?.enabled && pets.includes(pet) && !focusMode) {
+              say(pet, greeting.line, performance.now());
+            }
+          });
         }
       }
       pet.bubble.hidden = !showSpeech;

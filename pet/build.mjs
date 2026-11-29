@@ -36,3 +36,5 @@ if (process.platform === 'darwin') {
     path.join(root, 'StationaryWindow.m'), '-o', path.join(output, 'main', 'stationary.node')],
     { stdio: 'inherit' });
 }
+
+await import('./build-hidden-guides.mjs');

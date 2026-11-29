@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld('api', {
   petScheduleSpeech: (text, id) => ipcRenderer.invoke('memo-pet:schedule-speech', text, id),
   onPetBriefingRequest: on('pet-briefing-request'),
   showPetBriefing: (id, text) => ipcRenderer.send('memo-pet:show-briefing', id, text),
-  perchPet: (id) => ipcRenderer.send('pet:perch', id),
+  perchPet: (id, anchor) => ipcRenderer.send('pet:perch', id, anchor),
   onPetContent: on('pet-content'),
   readWebImage: (url) => ipcRenderer.invoke('image:dropped-url', url),
   onPetPhotos: on('pet-photos'),

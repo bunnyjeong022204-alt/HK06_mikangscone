@@ -75,7 +75,7 @@ function watchActiveSpecies(speciesId: string, publish: (scene: SpeciesConfig) =
   unwatchSpecies = () => { watcher.close(); unwatchers.forEach((stop) => stop()); };
 }
 
-export function startPet(notifyVisibilityChange: () => void, openBookmarks: (anchor: Rect) => void, onMenuSelection: (id: string) => void, requestBriefing: (id: string) => void,
+export function startPet(notifyVisibilityChange: () => void, openBookmarks: (anchor: Rect & { species?: string }) => void, onMenuSelection: (id: string) => void, requestBriefing: (id: string) => void,
   onPhotos: (photos: DroppedPhoto[]) => void,
   onPhotoError: (message: string) => void,
   openOverview: (target?: 'recent-note') => void, onContent: (content: { imageUrl: string; text: string }) => void) {
@@ -96,7 +96,9 @@ export function startPet(notifyVisibilityChange: () => void, openBookmarks: (anc
   let featureTips: import('../shared/ipcContract').FeatureTip[] = [];
   let rendererReady = false;
   let petSize = 72;
+  let petVolume = 90;
   let perchedId: string | null = null;
+  let dashboardTarget: Rect | undefined;
   const publish = (scene: SpeciesConfig) => {
     visibleSpecies = new Set([scene, ...(scene.companions ?? [])].map(({ id }) => id).filter((id) => !dismissed.has(id)));
     sendSpeciesLoaded(window, { ...scene, dismissedIds: [...dismissed] });
@@ -157,7 +159,7 @@ export function startPet(notifyVisibilityChange: () => void, openBookmarks: (anc
     if (!window.isDestroyed() && window.isVisible() && event.sender === window.webContents &&
         anchor && [anchor.x, anchor.y, anchor.width, anchor.height].every(Number.isFinite)) {
       const origin = window.getBounds();
-      openBookmarks({ x: origin.x + anchor.x, y: origin.y + anchor.y, width: anchor.width, height: anchor.height });
+      openBookmarks({ species: visibleSpecies.has(anchor.species) ? anchor.species : undefined, x: origin.x + anchor.x, y: origin.y + anchor.y, width: anchor.width, height: anchor.height });
     }
   });
   ipcMain.on(IPC.OPEN_OVERVIEW, (event) => {
@@ -178,8 +180,10 @@ export function startPet(notifyVisibilityChange: () => void, openBookmarks: (anc
     }
     rendererReady = true;
     window.webContents.send(IPC.FEATURE_TIPS, featureTips, guidesEnabled);
-    window.webContents.send(IPC.PERCHED, perchedId);
+    const origin = window.getBounds();
+    window.webContents.send(IPC.PERCHED, perchedId, dashboardTarget && { ...dashboardTarget, x: dashboardTarget.x - origin.x, y: dashboardTarget.y - origin.y });
     window.webContents.send(IPC.SIZE_CHANGED, petSize);
+    window.webContents.send(IPC.VOLUME_CHANGED, petVolume);
     publish(scene);
     watchActiveSpecies(activeSpecies, publish);
   });
@@ -199,9 +203,18 @@ export function startPet(notifyVisibilityChange: () => void, openBookmarks: (anc
     },
     state: () => ({ present: isPetVisible() && (!rendererReady || visibleSpecies.size > 0), species: speciesOptions() }),
     show,
-    perch(id: string | null) {
+    perch(id: string | null, target?: Rect & { dashboard?: boolean }) {
+      dashboardTarget = target?.dashboard ? target : undefined;
       perchedId = id;
-      if (rendererReady && !window.isDestroyed()) window.webContents.send(IPC.PERCHED, id);
+      if (rendererReady && !window.isDestroyed()) {
+        const origin = window.getBounds();
+        window.webContents.send(IPC.PERCHED, id, target && { ...target, x: target.x - origin.x, y: target.y - origin.y });
+      }
+    },
+    setVolume(percent: number) {
+      if (!Number.isInteger(percent) || percent < 0 || percent > 100 || petVolume === percent) return;
+      petVolume = percent;
+      if (rendererReady && !window.isDestroyed()) window.webContents.send(IPC.VOLUME_CHANGED, percent);
     },
     setSize(size: number) {
       if (![56, 64, 72, 80, 88, 96, 112, 128].includes(size) || petSize === size) return;

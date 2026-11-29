@@ -29,7 +29,7 @@ const SCHEMA = {
         },
       },
     },
-    section: { type: 'string', description: '아래 "분류 후보" 중 이 메모에 가장 맞는 이름 하나를 그대로. 기존 후보를 우선 재사용하고 맞는 게 없으면 앞으로도 쓸 수 있는 2~10자 분류명을 제안해. 주제가 불명확하면 빈 문자열.' },
+    section: { type: 'string', description: '아래 "분류 후보" 중 이 메모에 가장 맞는 이름 하나를 그대로. 기존 후보를 우선 재사용하고 맞는 게 없으면 주제를 대표하는 한글 명사 한 단어(1~5글자)를 제안해. 예: 회의, 여행, 디자인, 프로젝트. 새 이름에 공백이나 말줄임표를 붙이지 마. 주제가 불명확하면 빈 문자열.' },
     reply: { type: 'string', description: '비서 캐릭터가 말풍선으로 사용자에게 할 한두 문장. 친근한 존댓말, 이모지 없이. 맞춘 알람이 있으면 날짜와 시간을 구체적으로 말한다.' },
   },
 };
@@ -187,4 +187,10 @@ function mergeRequest(notes) {
     text: { format: { type: 'json_schema', name: 'merge_candidates', strict: true, schema } },
   };
 }
-module.exports = { mergeRequest, buildRequest, readResult, organize, describeError, testKey, summarizeAll, searchNotes };
+async function noteDialogue(apiKey, system, content) {
+  const client = new Anthropic({apiKey, timeout:9000, maxRetries:0});
+  const reply = await client.beta.messages.create({model:MODEL, max_tokens:180, system,
+    betas:['server-side-fallback-2026-07-01'], fallbacks:'default', messages:[{role:'user',content}]});
+  return reply.content.filter(block => block.type === 'text').map(block => block.text).join('');
+}
+module.exports = { noteDialogue, mergeRequest, buildRequest, readResult, organize, describeError, testKey, summarizeAll, searchNotes };

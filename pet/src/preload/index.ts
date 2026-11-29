@@ -11,14 +11,16 @@ import {
 
 const petAPI: PetAPI = {
   onFeatureTips(callback) { ipcRenderer.on(IPC.FEATURE_TIPS, (_event, tips, enabled) => callback(tips, enabled)); },
+  onVolumeChanged(callback) { ipcRenderer.on(IPC.VOLUME_CHANGED, (_event, percent: number) => callback(percent)); },
   onSizeChanged(callback) { ipcRenderer.on(IPC.SIZE_CHANGED, (_event, size: number) => callback(size)); },
+  noteChatter(id) { return ipcRenderer.invoke('pet:note-chatter', id); },
   ready() { ipcRenderer.send(IPC.RENDERER_READY); },
   onSceneCommand(callback) {
     ipcRenderer.on(IPC.SCENE_COMMAND, (_event, command: SceneCommand) => callback(command));
   },
   getPetMenuSpecies() { return ipcRenderer.invoke(IPC.PET_MENU_SPECIES); },
   runPetMenuAction(action) { ipcRenderer.send(IPC.PET_MENU_ACTION, action); },
-  onPerched(callback) { ipcRenderer.on(IPC.PERCHED, (_event, id) => callback(id)); },
+  onPerched(callback) { ipcRenderer.on(IPC.PERCHED, (_event, id, target) => callback(id, target)); },
   sendContent(content) { ipcRenderer.send(IPC.DROP_CONTENT, content); },
   sendPhotos(photos) { ipcRenderer.send(IPC.PHOTO_DROP, photos); },
   photoError(message) { ipcRenderer.send(IPC.PHOTO_ERROR, message); },

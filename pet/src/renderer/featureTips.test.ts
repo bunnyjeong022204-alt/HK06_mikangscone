@@ -14,7 +14,11 @@ it('introduces new live features before older suggestions across restarts', () =
   expect(saved).not.toContain('removed');
 });
 
-it('keeps the same instructions in the five character voices', () => {
-  const voices = ['basic-memoring', 'mono-cat', 'block-dino', 'pastel-octopus', 'vintage-teddy'];
-  expect(new Set(voices.map(id => voiceTip(id, '나를 우클릭해'))).size).toBe(5);
+it('uses six complete lines for a guide and the default voice for custom pets', () => {
+  const tip = { id: 'peek:wheel', instruction: '마우스 휠을 굴려' };
+  const speakers = ['basic-memoring', 'mono-cat', 'block-dino', 'pastel-octopus', 'vintage-teddy', 'coral-otter'];
+  const lines = speakers.map(speaker => voiceTip(speaker, tip));
+  expect(new Set(lines).size).toBe(6);
+  for (const line of lines) expect(line).toMatch(/휠/);
+  expect(voiceTip('custom', tip)).toBe(lines[0]);
 });

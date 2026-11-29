@@ -17,6 +17,10 @@
   font: 14px/1.5 'Pretendard', sans-serif;
   color-scheme: light;
 }
+.reset-confirm { width:min(340px, 85vw); box-sizing:border-box; padding:20px; border:1px solid #deddd9; border-radius:14px; font:inherit; color:inherit; background:white; }
+.reset-confirm::backdrop { background:#17151f50; }
+.reset-confirm .reset-actions { display:flex; justify-content:flex-end; gap:8px; }
+#modal .reset-confirm .reset-actions button:last-child { background:#28272b; color:white; }
 .settings-panel .settings-head { display: flex; align-items: center; gap: 8px; }
 .settings-panel h3 { margin: 0 auto 0 0; font-family: inherit; font-weight: 700; font-size: 23px; line-height: 1.25; }
 .settings-panel .note { color: #66666e; }
@@ -64,18 +68,52 @@
 #dock .shelf-tools .tab { position:static; flex:none; width:28px; min-width:0; height:28px; min-height:0; padding:0; margin:0; transform:none; border-radius:7px; display:grid; place-items:center; font-size:0; }
 #dock .shelf-tools .tab :is(.overview-tab-label,.k) { display:grid!important; place-items:center; gap:0!important; font-size:0; line-height:0; }
 #dock .shelf-tools .tab::before,#dock .shelf-tools .tab::after { display:none; }
-.shelf-group { position:relative; flex:none; align-items:stretch; justify-content:flex-end; flex-direction:row-reverse; }
+.shelf-group { --shelf-label-font:600 12px/1.1 var(--f-ui); position:relative; flex:none; align-items:stretch; justify-content:flex-end; flex-direction:row-reverse; }
 .side-left .shelf-group { flex-direction:row; }
-#stage .shelf-group .subs { display:flex; flex-direction:row; align-items:stretch; gap:3px; padding:3px 0; margin:0; }
+#stage .shelf-group .subs { display:flex; flex-direction:row; align-items:stretch; gap:3px; padding:0; margin:0; }
 #stage #dock .shelf-group .tab { display:flex; align-items:center; justify-content:center; flex:none; min-width:0; width:34px; height:96px; min-height:0; padding:8px 3px; margin:0; border-radius:8px 4px 4px 8px; transform:none; clip-path:none; box-sizing:border-box; }
 #stage #dock .shelf-group .sub { width:28px; height:90px; }
 #stage #dock .shelf-group .tab .k { display:flex; flex-direction:column; align-items:center; justify-content:space-between; max-width:100%; min-width:0; height:100%; overflow:hidden; }
 #stage #dock .shelf-group :is(.sname,.sub .k) { writing-mode:vertical-rl; text-orientation:upright; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; line-height:1.2; }
 #stage #dock .shelf-group .sub .k { display:block; }
-#stage #dock .shelf-group .cnt { display:block; font-size:10px; line-height:1; padding:2px; }
-.shelf-group:has(.shelf-more) { padding-bottom:22px; }
-.shelf-more { position:absolute; left:0; bottom:0; font:11px var(--f-ui); color:var(--mikkang-ink); background:var(--mikkang-surface); border:1px solid var(--mikkang-line); border-radius:5px; padding:2px 6px; cursor:pointer; }
-.side-left .shelf-more { left:auto; right:0; }
+#stage #dock .shelf-group .tab.sec { height:76px; padding-block:0; }
+#stage #dock .shelf-group .tab.sec .k {
+  justify-content:flex-start;
+  box-sizing:border-box;
+  padding-top:8px;
+}
+#stage #dock .shelf-group .tab.sec .sname { font:var(--shelf-label-font); letter-spacing:0; }
+/* Reserve space on the inward side so the count never overlaps a recent memo. */
+#stage #dock .shelf-group .sec { overflow:visible; }
+#stage.side-right #dock .shelf-group .sec { margin-left:var(--count-width); }
+#stage.side-left #dock .shelf-group .sec { margin-right:var(--count-width); }
+#stage #dock .shelf-group .sec[aria-expanded="true"] {
+  margin-inline:0;
+}
+#stage #dock .sec[aria-expanded="true"] .section-count {
+  display:none;
+}
+#stage #dock .shelf-group:has(.sec[aria-expanded="true"]) {
+  column-gap:3px;
+}
+[data-theme-pack="coral"] #stage #dock .shelf-group :is(.tab.sec .sname,.tab.sub .k) {
+  font:600 12px/1.1 var(--f-ui);
+  letter-spacing:0;
+}
+.section-count {
+  position:absolute; top:10px; box-sizing:border-box; width:var(--count-width); height:20px;
+  display:grid; place-items:center; writing-mode:horizontal-tb;
+  background:color-mix(in srgb, var(--tc) 84%, var(--ti)); color:var(--ti);
+  font:var(--shelf-label-font);
+}
+.side-right .section-count { right:100%; border-radius:4px 0 0 4px; }
+.side-left .section-count { left:100%; border-radius:0 4px 4px 0; }
+.shelf-group:has(.shelf-more) { display:grid; grid-template-areas:"notes section" "notes more"; grid-template-columns:max-content max-content; grid-template-rows:max-content 1fr; row-gap:2px; }
+.side-left .shelf-group:has(.shelf-more) { grid-template-areas:"section notes" "more notes"; }
+.shelf-group:has(.shelf-more) > .sec { grid-area:section; }
+.shelf-group:has(.shelf-more) > .subs { grid-area:notes; }
+.shelf-more { grid-area:more; justify-self:stretch; align-self:start; height:16px; box-sizing:border-box; padding:0; text-align:center; font:var(--shelf-label-font); color:var(--mikkang-ink); background:var(--mikkang-surface); border:1px solid var(--mikkang-line); border-radius:5px; cursor:pointer; }
+#dock .shelf-group:has(.shelf-more) + .shelf-group { margin-top:0; }
 .shelf-list { position:absolute; z-index:34; right:144px; width:min(300px,calc(100% - 152px)); max-height:calc(100% - 16px); display:flex; flex-direction:column; gap:8px; padding:14px; box-sizing:border-box; border:1px solid var(--mikkang-line); border-radius:12px; background:var(--mikkang-surface); color:var(--mikkang-ink); box-shadow:var(--floating-shadow); pointer-events:auto; }
 .side-left .shelf-list { left:144px; right:auto; }
 .stage:is(.dock-hidden,.overview-open) .shelf-list {display:none;}
@@ -135,9 +173,9 @@
 #stage.side-left #dock { padding-left:0; }
 #dock .shelf-group + .shelf-group { margin-top:-14px; }
 #dock .shelf-group:focus-within { z-index:1; }
-#dock .shelf-group:has(.shelf-more) + .shelf-group { margin-top:0; }
 #stage.side-right #dock .shelf-group .sec { border-radius:8px 0 0 8px; }
 #stage.side-left #dock .shelf-group .sec { border-radius:0 8px 8px 0; }
+#stage #dock .tab.secadd, #stage #dock .secinput { font-family:var(--f-display); }
 #stage #dock .tab.secadd { writing-mode:vertical-rl; justify-content:center; align-items:center;
   width:34px; min-width:0; min-height:82px; height:auto; padding:6px 2px; margin:0; transform:none; box-sizing:border-box; }
 #stage #dock .secadd .k { white-space:nowrap; font-size:12px; text-orientation:upright; }

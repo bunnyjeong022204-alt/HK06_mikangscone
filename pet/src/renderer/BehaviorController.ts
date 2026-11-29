@@ -23,6 +23,22 @@ export class BehaviorController {
   private direction: 1 | -1 = 1;
   private phaseRemainingMs = 0;
   private walkDurationMs = 0;
+  private departureDirection?: -1 | 1;
+  private static readonly riseMs = 360;
+  private static readonly firstStepMs = 320;
+
+  get leavingFocus(): boolean { return this.departureDirection !== undefined; }
+
+  get riseProgress(): number | undefined {
+    if (!this.leavingFocus || this.stateMachine.getState() !== 'idle') return undefined;
+    return Math.min(1, Math.max(0, 1 - this.phaseRemainingMs / BehaviorController.riseMs));
+  }
+
+  resumeFromFocus(direction: -1 | 1, seated: boolean): void {
+    this.stateMachine.transition('idle');
+    this.departureDirection = direction;
+    this.phaseRemainingMs = seated ? BehaviorController.riseMs : 0;
+  }
 
   constructor(
     private stateMachine: PetStateMachine,
@@ -56,6 +72,7 @@ export class BehaviorController {
    * sleep doesn't make the pet constantly switch poses.
    */
   private beginIdlePhase(variants = this.getUnlockedIdleVariants(this.position)): void {
+    this.departureDirection = undefined;
     this.stateMachine.transition('idle');
 
     const pool: PetState[] = ['idle', ...variants];
@@ -73,7 +90,8 @@ export class BehaviorController {
   private beginWalkPhase(): void {
     this.walkDurationMs = randomBetween(this.behavior.walkMinMs, this.behavior.walkMaxMs);
     this.phaseRemainingMs = this.walkDurationMs;
-    if (this.initialPatrolDirection === undefined) this.direction = Math.random() < 0.5 ? -1 : 1;
+    if (this.departureDirection !== undefined) this.direction = this.departureDirection;
+    else if (this.initialPatrolDirection === undefined) this.direction = Math.random() < 0.5 ? -1 : 1;
     this.stateMachine.transition('idle');
     this.stateMachine.transition('walk');
   }
@@ -88,9 +106,11 @@ export class BehaviorController {
 
     if (state === 'walk') {
       const middleOfStep = this.phaseRemainingMs + deltaMs / 2;
-      const t = this.walkEaseMs > 0
-        ? Math.max(0, Math.min(1, (this.walkDurationMs - middleOfStep) / this.walkEaseMs, middleOfStep / this.walkEaseMs))
-        : 1;
+      const elapsed = this.walkDurationMs - middleOfStep;
+      const entryEase = this.leavingFocus ? BehaviorController.firstStepMs : this.walkEaseMs;
+      const t = Math.max(0, Math.min(1, entryEase ? elapsed / entryEase : 1,
+        this.walkEaseMs ? middleOfStep / this.walkEaseMs : 1));
+      if (this.leavingFocus && elapsed >= entryEase) this.departureDirection = undefined;
       const pace = t * t * (3 - 2 * t);
       const deltaPx = this.behavior.walkSpeedPxPerSec * (deltaMs / 1000) * this.direction * pace;
       let nextX = this.position.x + deltaPx;
@@ -115,6 +135,7 @@ export class BehaviorController {
 
   /** Called when a drag interaction begins; halts autonomous movement. */
   interruptForDrag(): void {
+    this.departureDirection = undefined;
     this.stateMachine.transition('dragged');
   }
 

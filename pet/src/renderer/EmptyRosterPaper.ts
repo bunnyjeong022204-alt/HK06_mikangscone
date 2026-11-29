@@ -36,7 +36,7 @@ export class EmptyRosterPaper {
     button.addEventListener('pointercancel', (event) => this.release(event));
     button.addEventListener('lostpointercapture', (event) => this.release(event));
     button.addEventListener('click', (event) => { if (event.detail === 0) this.activate(); });
-    button.addEventListener('contextmenu', (event) => { event.preventDefault(); this.activate(); });
+    button.addEventListener('contextmenu', (event) => { event.preventDefault(); this.activate(); }); // @pet-tip pet:empty 펫이 모두 떠나고 종이만 남았을 때는 그 종이를 우클릭해
     window.addEventListener('blur', () => {
       if (!this.drag) return;
       this.drag = undefined;

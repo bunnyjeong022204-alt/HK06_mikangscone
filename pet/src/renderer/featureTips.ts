@@ -1,3 +1,4 @@
+import dialogue from './guideDialogue.json';
 import type { FeatureTip } from '../shared/ipcContract';
 
 const key = 'peekit-feature-history-v1';
@@ -28,12 +29,8 @@ export class TipHistory {
   }
 }
 
-export function voiceTip(species: string, instruction: string) {
-  switch (species) {
-    case 'mono-cat': return instruction + ' 봐.';
-    case 'block-dino': return '자네, ' + instruction + ' 보게.';
-    case 'pastel-octopus': return instruction + ' 볼래요?';
-    case 'vintage-teddy': return '주인님, ' + instruction + ' 보시겠습니까?';
-    default: return instruction + ' 보세요!';
-  }
+const guideLines: Record<string, Record<string, string>> = dialogue;
+export function voiceTip(species: string, tip: FeatureTip) {
+  const lines = guideLines[tip.id];
+  return lines?.[species] ?? lines?.['basic-memoring'] ?? tip.instruction;
 }

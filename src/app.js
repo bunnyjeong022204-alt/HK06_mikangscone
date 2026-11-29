@@ -158,10 +158,10 @@ function clipSVG(c, left = 0) {
 /* ─────────── 상태 · 저장 ─────────── */
 const DEFAULTS = {
   character: C.defaultId, petName: '', customChar: '', side: 'right',
-  modeOverride: 'auto', peek: true, peekDelay: 700,
-  autoOrganize: true, preDeadline: 60, preNormal: 10, morningBrief: true, petScheduleBrief: true, petGuides: true,
+  modeOverride: 'auto', peek: true, peekDelay: 1000,
+  autoOrganize: true, preDeadline: 60, preNormal: 10, morningBrief: true, petScheduleBrief: true, petNoteChatter: 'local', petGuides: true,
   launchAtLogin: true, weatherCity: '서울', themePack: window.__defaultThemePack || 'basic',
-  letterDay: 5, letterTime: '17:00', petSize: 72, noteFontSize: 15, proPreview: false,
+  letterDay: 5, letterTime: '17:00', petSize: 72, petVolume: 90, noteFontSize: 15, proPreview: false,
 };
 let S = null, saveT = 0;
 let saveWarned = false, revision = 0, persisted = 0, storageBlocked = false;
@@ -203,7 +203,7 @@ const secIdOf = (n) => (n.sectionId && secById(n.sectionId) ? n.sectionId : '');
 const secOf = (n) => secById(secIdOf(n)) || INBOX;
 const monoSectionColors = ['#ffffff', '#ededed', '#dadada', '#bdbdbd', '#999999', '#707070', '#484848', '#202020']
   .map((bg, i) => ({ bg, ink: i >= 5 ? '#ffffff' : '#181818' }));
-const sectionPalette = () => themePack()?.id.startsWith('mono-sketch') ? monoSectionColors : SEC_COLORS;
+const sectionPalette = () => themePack()?.id.startsWith('mono-sketch') ? monoSectionColors : (themePack()?.sectionColors ?? SEC_COLORS);
 const secColor = (x) => sectionPalette()[(x.color || 0) % SEC_COLORS.length];
 const notesIn = (id) => S.notes.filter((n) => secIdOf(n) === id);
 const SEC_HINTS = [
@@ -217,7 +217,7 @@ function guessSection(n) {
   return '';
 }
 function addSection(name) {
-  name = String(name || '').trim().slice(0, 10); if (!name) return null;
+  name = P.shortSectionName(String(name || '')); if (!name) return null;
   const ex = S.sections.find((x) => x.name === name); if (ex) return ex;
   const x = { id: 's-' + uid(), name, color: S.sections.length % SEC_COLORS.length };
   S.sections.push(x); save(); return x;
@@ -241,11 +241,11 @@ let mood = 'idle', moodT = 0;
 /* ─────────── 책갈피와 전체보기 표시 ─────────── */
 function applyMode() {
   const keepDockVisible = (forcedMode || S.settings.modeOverride) === 'desktop' && !dockFolded;
-  const showDock = keepDockVisible || summoned || !!openId || (!petPresent && !dockFolded);
+  const showDock = modalKind !== 'settings' && modalKind !== 'board' && (keepDockVisible || summoned || !!openId || (!petPresent && !dockFolded));
   const st = $('#stage');
   st.classList.toggle('pet-hidden', !petPresent);
   st.classList.toggle('dock-hidden', !showDock);
-  if (!showDock && $('#bookmark-pet')) placeBookmarkPet(); else queuePerch();
+  if ((!showDock || dashboardPlacementKey !== undefined) && $('#bookmark-pet')) placeBookmarkPet(); else queuePerch();
   if (showDock && (peek.open || edgeSide)) closePeek();
   const bg = $('#demoBg'); if (bg) bg.classList.toggle('desktop', ctx !== 'app');
   if (bubble.open) placeBubble();
@@ -292,7 +292,7 @@ function renderShelfList(section, notes) {
     results.replaceChildren(...matches.map(n=>{
       const row=h('button',{class:'shelf-result',type:'button',onclick:()=>{shelfListId=null;openNote(n.id);}},
         h('span',{class:'k'},displayTitle(n)),h('small',{},new Date(editedAt(n)).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})));
-      bindTrashDrag(row,n);bindImageDrop(row,()=>n);return row;
+      bindMemoTab(row, n);return row;
     }));
     if(!matches.length) results.append(h('p',{},'검색 결과가 없어요.'));
   }
@@ -317,9 +317,10 @@ function renderTabs() {
   tools.append(h('button', { class: 'tab add', title:'새 메모', type: 'button', onclick: () => newNote(true, openSec ?? undefined), 'aria-label': '새 메모 만들기' }, h('span', { class: 'k', style: 'display:flex;align-items:center;gap:5px' }, iel('plus', 15), '새 메모')));
   for (const x of secs) {
     const list = notesIn(x.id).sort((a,b)=>editedAt(b)-editedAt(a)), c = secColor(x), exp = openSec === x.id;
-    const tab = h('button', { class: 'tab sec' + (exp ? ' exp' : '') + (list.some((n) => n.ring) ? ' ring' : ''), type: 'button', 'data-sec': x.id, 'aria-expanded': String(exp), title: `${x.name} · 메모 ${list.length}개 (눌러서 ${exp ? '접기' : '펼치기'})`, style: `--tc:${c.bg};--ti:${c.ink}`, onclick: () => toggleSection(x.id) },
-      h('span', { class: 'k' }, h('span', { class: 'sname' }, x.name), h('span', { class: 'cnt' }, String(list.length))));
-    bindImageDrop(tab, () => null, () => newNote(false, x.id));
+    const tab = h('button', { class: 'tab sec' + (exp ? ' exp' : '') + (list.some((n) => n.ring) ? ' ring' : ''), type: 'button', 'data-sec': x.id, 'aria-expanded': String(exp), title: `${x.originalName || x.name} · 메모 ${list.length}개 (눌러서 ${exp ? '접기' : '펼치기'})`, style: `--tc:${c.bg};--ti:${c.ink};--count-width:${Math.max(14, 6 + String(list.length).length * 7)}px`, onclick: () => toggleSection(x.id) },
+      h('span', { class: 'k' }, h('span', { class: 'sname' }, x.name)),
+      h('span', { class: 'section-count' }, list.length || themePack()?.id === 'coral' ? String(list.length) : ''));
+    bindImageDrop(tab, () => null, () => newNote(false, x.id)); // @pet-tip section:photo 사진으로 새 메모를 만들려면 사진 파일을 원하는 섹션 책갈피 위에 놓아
     const group = h('div',{class:'shelf-group'});
     dock.append(group); group.append(tab);
     if (exp) {
@@ -329,15 +330,16 @@ function renderTabs() {
         const tabPaper = themePack()?.id.startsWith('mono-sketch') ? secColor(secOf(n)) : paperOf(n) || t.tab;
         const st = h('button', { class: 'tab sub' + ((openId === n.id || parkedSheets.has(n.id)) ? ' open' : '') + (n.ring ? ' ring' : ''), type: 'button', 'data-id': n.id, title: memoTitle(n), style: `--tc:${tabPaper.tab || tabPaper.bg};--ti:${tabPaper.ink || t.tab.ink}`, onclick: () => toggleNote(n.id) },
           h('span', { class: 'k' }, displayTitle(n)));
-        bindTrashDrag(st, n);
-        bindImageDrop(st, () => byId(n.id));
+        bindMemoTab(st, n);
         wrap.append(st);
       });
       group.append(wrap);
       if (list.length > 2) {
         group.append(h('button',{class:'shelf-more',type:'button','aria-expanded':String(shelfListId===x.id),
-          onclick:()=>{shelfQuery='';shelfListId=shelfListId===x.id?null:x.id;renderTabs();$('.shelf-list input')?.focus();}},'다른 메모 '+(list.length-2)+'개'));
-        if(shelfListId===x.id) renderShelfList(x,list);
+          'aria-label':`${x.name}의 나머지 메모 ${list.length-2}개`,
+          title:`나머지 메모 ${list.length-2}개`,
+          onclick:()=>{shelfQuery='';shelfListId=shelfListId===x.id?null:x.id;renderTabs();$('.shelf-list input')?.focus();}},'+'+(list.length-2)));
+        if(shelfListId===x.id) renderShelfList(x,list.slice(2));
       }
     }
   }
@@ -355,32 +357,61 @@ function renderTabs() {
     onclick: () => { togglePetBookmarks(); $('#bookmark-expand').focus({ preventScroll: true }); } }, '책갈피 접기'));
 }
 function trashNote(note) {
-  parkedSheets.get(note.id)?.sheet.remove();
-  parkedSheets.delete(note.id);
-  const i = S.notes.indexOf(note);
-  if (i < 0) return;
-  S.notes.splice(i, 1);
-  S.trash.unshift({ note, removedAt: Date.now() });
-  overviewSelected.delete(note.id);
-  if (openId === note.id) {
+  trashNotes([note]);
+}
+
+function trashNotes(notes, alarmCleanup = false) {
+  const moving = new Set(notes);
+  const entries = [];
+  const removedAt = Date.now();
+  S.notes = S.notes.filter(note => {
+    if (!moving.has(note)) return true;
+    parkedSheets.get(note.id)?.sheet.remove();
+    parkedSheets.delete(note.id);
+    overviewSelected.delete(note.id);
+    expiredSelection.delete(note.id);
+    if (alarmCleanup) note.autoTrashAfterAlarm = false;
+    entries.push({ note, removedAt });
+    return false;
+  });
+  if (!entries.length) return;
+  S.trash = entries.concat(S.trash);
+  if (entries.some(({ note }) => note.id === openId)) {
     openId = null;
     closeNote();
   } else renderTabs();
   if (modalKind === 'board') renderBoard();
   save();
-  toast({ title: '메모를 휴지통으로 보냈어요.', actions: [{ label: '복원', run: () => restoreNote(note.id) }], ttl: 4000 });
+  toast({ title: alarmCleanup ? `지난 알람 메모 ${entries.length}개를 휴지통으로 보냈어요.` : '메모를 휴지통으로 보냈어요.',
+    actions: [{ label: '복원', run: () => restoreEntries(entries) }], ttl: 5000 });
 }
 
 function restoreNote(id) {
-  const index = S.trash.findIndex((entry) => entry.note.id === id);
-  if (index < 0) return;
-  const [{ note }] = S.trash.splice(index, 1);
-  if (note.sectionId && !secById(note.sectionId)) note.sectionId = '';
-  S.notes.unshift(note);
+  restoreEntries(S.trash.filter(entry => entry.note.id === id));
+}
+
+function restoreEntries(entries) {
+  const selected = new Set(entries);
+  const restoring = S.trash.filter(entry => selected.has(entry)).map(entry => entry.note);
+  S.trash = S.trash.filter(entry => !selected.has(entry));
+  for (const note of restoring) {
+    if (note.sectionId && !secById(note.sectionId)) note.sectionId = '';
+  }
+  S.notes = restoring.concat(S.notes);
   save(); renderTabs();
   if (modalKind === 'board') renderBoard();
 }
 
+const memoTabFeatures = [
+  { id: 'memo:drag-to-trash', instruction: '메모를 휴지통에 보내려면 책갈피의 메모 탭을 위로 끌다가 버리기가 보이면 놓아', bind: bindTrashDrag },
+  { id: 'memo:drop-photo', instruction: '메모에 사진을 붙이고 싶으면 그 메모의 책갈피 탭에 사진 파일을 끌어다 놓아', bind: (tab, note) => bindImageDrop(tab, () => byId(note.id)) },
+];
+function bindMemoTab(tab, note) {
+  for (const feature of memoTabFeatures) feature.bind(tab, note);
+}
+function memoFeatureSettings() {
+  return { memoTips: memoTabFeatures.map(({ id, instruction }) => ({ id, instruction })), overviewCards: visibleOverviewCards() };
+}
 function bindTrashDrag(tab, note) {
   let press, moved = false;
   const label = $('.k', tab);
@@ -526,13 +557,22 @@ function closeNote() {
 function toggleNote(id) {
   if (openId === id) closeNote(); else openNote(id);
 }
+let catNoteSound;
+function playNoteOpenSound() {
+  if (petIdFor(S.settings.character) !== 'mono-cat' || !S.settings.petVolume) return;
+  catNoteSound ??= new Audio('../dist-pet/renderer/sounds/cat-note-open.wav');
+  catNoteSound.volume = S.settings.petVolume / 100;
+  catNoteSound.currentTime = 0;
+  void catNoteSound.play().catch(() => {});
+}
 function openNote(id) {
   const n = byId(id); if (!n) return;
+  if (openId !== id) playNoteOpenSound();
   shelfListId=null;
   const weeks = Math.floor((Date.now() - (n.viewedAt || n.createdAt)) / (7 * DAYMS));
   if (modalKind === 'board') closeBoard();
   const mounted = parkedSheets.has(id) || openId === id;
-  const previousSheet = openId && $('#sheet');
+  const previousSheet = openId && $('#sheet'); // @pet-tip memo:stack 메모 두 장을 나란히 보려면 한 장을 열어 둔 채 다른 메모 탭을 누르고, 윗부분을 잡아 옆으로 옮겨
 
   closePeek(); closeBubble();
   activateSheet(n.id);
@@ -564,6 +604,7 @@ function newNote(focus = true, sectionId) {
   return n;
 }
 
+let otterBookmarkSlide;
 function togglePetBookmarks(anchor) {
   const closing = !$('#stage').classList.contains('dock-hidden');
   dismissPeek();
@@ -571,11 +612,19 @@ function togglePetBookmarks(anchor) {
   else if (viewerKeys) closeViewer();
   else if (modalOpen) closeSettings();
   if (closing) {
+    animatePerch = true;
     dockFolded = true;
     closeAll();
     return;
   }
-  perchOrigin = anchor;
+  if ((anchor?.species ?? activePetId ?? petIdFor(S.settings.character)) === 'coral-otter') {
+    otterBookmarkSlide ??= new Audio('../dist-pet/renderer/sounds/otter-bookmark.wav');
+    otterBookmarkSlide.volume = (S.settings.petVolume ?? 90) / 100;
+    otterBookmarkSlide.currentTime = 0;
+    void otterBookmarkSlide.play().catch(() => {});
+  }
+  animatePerch = true;
+  clickedPerchSpecies = anchor?.species;
   summoned = true;
   dockFolded = false;
   closeBubble();
@@ -633,7 +682,7 @@ function renderCard(n) {
 
   // 메모지 위에 앉은 캐릭터 — 누르면 AI 정리
   const perchLeft = t.clipX < 200 ? 228 : 32;
-  const perch = h('div', { class: 'perch mood-' + mood + (perchLeft > 200 ? ' r' : ' l'), id: 'perch', title: '눌러서 AI 정리', style: `left:${perchLeft}px;--pc:${charColor()}`, onclick: () => organizeNote(n, {}) });
+  const perch = h('div', { class: 'perch mood-' + mood + (perchLeft > 200 ? ' r' : ' l'), id: 'perch', title: '눌러서 AI 정리', style: `left:${perchLeft}px;--pc:${charColor()}`, onclick: () => organizeNote(n, {}) }); // @pet-tip memo:organize-pet 열린 메모에서 AI 정리를 시작하려면 메모지 위에 앉은 캐릭터를 눌러
   perch.innerHTML = perchHTML() + '<div class="paws"><i></i><i></i></div>';
   perch.append(h('div', { class: 'say', id: 'perchSay' }));
   card.append(perch);
@@ -677,7 +726,7 @@ function renderCard(n) {
 
   card.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); card.classList.add('drop'); } });
   card.addEventListener('dragleave', (e) => { if (!card.contains(e.relatedTarget)) card.classList.remove('drop'); });
-  card.addEventListener('drop', (e) => { card.classList.remove('drop'); const fs = imageFiles(window.MemoDrop.files(e.dataTransfer)); if (fs.length) { e.preventDefault(); const point = document.caretRangeFromPoint(e.clientX, e.clientY); addPhotos(n, fs, point && body.contains(point.commonAncestorContainer) ? point : undefined); } });
+  card.addEventListener('drop', (e) => { card.classList.remove('drop'); const fs = imageFiles(window.MemoDrop.files(e.dataTransfer)); if (fs.length) { e.preventDefault(); const point = document.caretRangeFromPoint(e.clientX, e.clientY); addPhotos(n, fs, point && body.contains(point.commonAncestorContainer) ? point : undefined); } }); // @pet-tip memo:photo-position 메모 글 사이에 사진을 넣으려면 사진 파일을 원하는 줄에 끌어다 놓아
   card.addEventListener('pointerdown', (e) => { if (!e.target.closest('.stk,.sbar') && selStk) { selStk = null; renderStickers(n); } });
 
   const pal = h('div', { class: 'pal', hidden: true, role: 'menu', 'aria-label': '스티커' }, (tp?.stickers ?? PAL).map((k) =>
@@ -731,7 +780,7 @@ function renderCard(n) {
   const grip = h('div', { class: 'note-move', title: '드래그해서 메모 이동' });
   card.append(grip);
   card.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0 || !(e.target === grip || e.target.matches('.basic-note-head'))) return;
+    if (!e.isPrimary || e.button !== 0 || !(e.target === grip || e.target.matches('.basic-note-head'))) return; // @pet-tip memo:move 열어 둔 메모를 옮기려면 메모 윗부분의 손잡이를 잡고 끌어
     const startX = sheet.offsetLeft, startY = sheet.offsetTop;
     const move = (p) => {
       if (p.pointerId !== e.pointerId) return;
@@ -770,7 +819,7 @@ function renderCard(n) {
     };
     resize.onlostpointercapture = () => { resize.onpointermove = null; dragging = false; updateHit(); };
   };
-  resize.onkeydown = (event) => {
+  resize.onkeydown = (event) => { // @pet-tip memo:resize 메모 크기를 키보드로 조금씩 맞추려면 크기 조절 손잡이에 포커스를 두고 방향키를 눌러
     const delta = { ArrowLeft: [-16 * direction(), 0], ArrowRight: [16 * direction(), 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[event.key];
     if (delta) { event.preventDefault(); sizeTo(card.offsetWidth + delta[0], card.offsetHeight + delta[1]); }
   };
@@ -827,6 +876,7 @@ function renderChips(n) {
       }}) : h('button', { type: 'button', class: e.alarm ? 'on' : '', 'aria-label': '알람 켜기/끄기', title: e.alarm ? '알람 끄기' : '알람 켜기', onclick: () => { e.alarm = !e.alarm; if (e.alarm && e.at > Date.now()) { e.fired = false; e.preFired = false; } save(); renderChips(n); renderTabs(); }, html: ico('bell', 14) }),
       h('button', { type: 'button', 'aria-label': '일정 삭제', onclick: () => { n.events = n.events.filter((x) => x !== e); save(); renderChips(n); renderTabs(); }, html: ico('x', 13) })));
   }
+  if (n.events.some(e => e.alarm)) box.append(alarmCleanupOption(n));
   for (const c of candidates(n)) {
     box.append(h('span', { class: 'chip cand' }, h('button', { type: 'button', title: c.allDay ? '날짜 일정으로 등록' : '알람으로 등록', onclick: () => { addEvent(n, c); save(); renderChips(n); renderTabs(); refreshAgenda(); } }, iel('plus', 13), h('span', { class: 'chip-label' }, `${c.allDay ? fmtDate(new Date(c.at)) : '알람 ' + fmtWhen(c.at)} ${c.title}`))));
   }
@@ -984,7 +1034,7 @@ async function feedContent({ text, imageUrl }) {
   if (imageUrl) {
     try {
       let blob;
-      if (api.readWebImage && /^https?:/i.test(imageUrl)) {
+      if (api.readWebImage && /^https?:/i.test(imageUrl)) { // @pet-tip pet:web-photo 웹페이지의 사진을 저장해서 메모에 붙이고 싶으면 이미지를 바로 펫 위로 끌어다 놓아
         const photo = await api.readWebImage(imageUrl);
         blob = new Blob([photo.bytes], { type: photo.type });
       } else {
@@ -1019,7 +1069,7 @@ function bindImageDrop(el, target, makeNew) {
     e.preventDefault(); e.stopPropagation();
     if (modalKind === 'board') closeBoard();
     let n = target();
-    if (!n) n = makeNew ? makeNew() : newNote(false);
+    if (!n) n = makeNew ? makeNew() : newNote(false); // @pet-tip board:drop-photo 전체보기에서도 사진 파일을 메모 항목이나 섹션에 끌어다 놓아
     await addPhotos(n, fs);
     if (openId !== n.id) openNote(n.id);
   });
@@ -1069,7 +1119,7 @@ function openViewer(n, i) {
       const next = buttons.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1);
       buttons[(next + buttons.length) % buttons.length].focus(); e.preventDefault(); return;
     }
-    if (e.key === 'ArrowLeft') { i--; show(); } else if (e.key === 'ArrowRight') { i++; show(); } };
+    if (e.key === 'ArrowLeft') { i--; show(); } else if (e.key === 'ArrowRight') { i++; show(); } }; // @pet-tip photo:arrows 사진을 크게 연 다음 좌우 방향키로 다른 사진을 넘겨
   document.addEventListener('keydown', viewerKeys);
   show();
 }
@@ -1117,7 +1167,7 @@ function placeBar(bar, st, el) {
   bar.style.left = clamp(st.x * width / 420 - 60, 4, width - 124) + 'px';
   bar.style.top = clamp(st.y * height / 560 - hh / 2 - 48, 2, height - 40) + 'px';
 }
-function bindDrag(el, n, st) {
+function bindDrag(el, n, st) { // @pet-tip memo:sticker 붙인 스티커를 옮기려면 스티커를 잡고 메모 안에서 끌어
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const was = selStk === st.id; selStk = st.id;
@@ -1190,6 +1240,26 @@ function advanceRepeat(e, now) {
   do { next.setDate(next.getDate() + step); } while (next.getTime() <= now);
   e.at = next.getTime(); e.fired = false; e.preFired = false; e.missed = false;
 }
+function alarmCleanupOption(note) {
+  return h('label', { class: 'alarm-cleanup-option' },
+    h('input', { type: 'checkbox', checked: note.autoTrashAfterAlarm === true, onchange: ev => {
+      note.autoTrashAfterAlarm = ev.target.checked;
+      save();
+      if (modalKind === 'board') renderBoard();
+    } }), '마지막 알람 24시간 후 메모를 휴지통으로');
+}
+
+function expiredAlarmAt(note, now) {
+  let latest = null;
+  for (const e of note.events) {
+    if (!e.done && (e.at > now || ['daily', 'weekly'].includes(e.repeat))) return null;
+    if (!e.alarm) continue;
+    if (!Number.isFinite(e.at) || e.at > now) return null;
+    latest = Math.max(latest ?? e.at, e.at);
+  }
+  return latest;
+}
+
 function tick() {
   const now = Date.now(); let dirty = false;
   for (const n of S.notes) for (const e of n.events) {
@@ -1201,6 +1271,12 @@ function tick() {
     if (now - e.at > 6 * 3600000) { e.fired = true; e.missed = true; advanceRepeat(e, now); dirty = true; continue; }
     fire(n, e); dirty = true;
   }
+  const expired = S.notes.filter(note => {
+    if (note.autoTrashAfterAlarm !== true) return false;
+    const at = expiredAlarmAt(note, now);
+    return at !== null && now - at >= DAYMS;
+  });
+  if (expired.length) trashNotes(expired, true);
   deliverWeeklyLetter(now);
   void announcePetSchedule(now);
   if (dirty) { save(); renderTabs(); refreshAgenda(); }
@@ -1278,7 +1354,7 @@ function briefing() {
   S.notes.forEach((n) => n.events.forEach((e) => all.push({ n, e })));
   const today = todayEvents();
   const nx = all.filter((x) => !x.e.done && x.e.alarm && x.e.at > now).sort((a, b) => a.e.at - b.e.at)[0];
-  const list = today.slice(0, 3).map((x) => `${fmtTime(new Date(x.e.at))} ${x.e.title}${x.e.deadline ? '(마감)' : ''}`).join(', ') + (today.length > 3 ? ' 외' : '');
+  const list = today.slice(0, 3).map((x) => `${eventClock(x.e)} ${x.e.title}${x.e.deadline ? '(마감)' : ''}`).join(', ') + (today.length > 3 ? ' 외' : '');
   const a = today.length ? `오늘 일정은 ${today.length}개예요. ${list}.` : '오늘 남은 일정이 없어요.';
   const b = nx ? ` 다음 알람은 ${fmtIn(nx.e.at - now)}, '${nx.e.title}'이에요.` : '';
   const line = voiceLine('briefing', { count: today.length, list, next: nx && `${fmtIn(nx.e.at - now)} ‘${nx.e.title}’` }, a + b);
@@ -1340,7 +1416,9 @@ function applyResult(n, r) {
     if (r.section && r.src !== 'local') {
       const normalize = name => name.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
       const match = S.sections.find(s => normalize(s.name) === normalize(r.section));
-      n.sectionId = (match || addSection(r.section)).id;
+      const name = P.shortSectionName(r.section, r.keyword);
+      const section = match || (name && (S.sections.find(s => normalize(s.name) === normalize(name)) || addSection(name)));
+      if (section) n.sectionId = section.id;
     } else if (!secIdOf(n)) n.sectionId = guessSection(n);
   }
   const added = []; for (const ev of r.events) { const e = addEvent(n, ev); if (e) added.push(e); }
@@ -1422,6 +1500,19 @@ async function askAssistant(text) {
   if (/^(?:(?:오늘|AI)\s*)?(?:일정\s*)?브리핑(?:\s*(?:해\s*줘|해\s*주세요|부탁해))?[.!?]?$/i.test(text)) {
     say(briefing(), { briefingArt:true, ttl: 12000, menu: false });
     return;
+  }
+  const lookup = P.scheduleQuestion(text);
+  if (lookup) {
+    if (lookup.error) return say(lookup.error);
+    const date = lookup.date;
+    const events = eventsForDate(date).filter(({ e }) => !e.done);
+    const day = date.getFullYear() + '년 ' + fmtDate(date);
+    const lines = events.slice(0, 4).map(({ e }) => eventClock(e) + ' · ' + e.title);
+    if (events.length > 4) lines.push('외 ' + (events.length - 4) + '개');
+    const showCalendar = S.settings.overviewLayout.some(card => card.id === 'schedule' && !card.hidden);
+    return say(events.length ? [day + ' 일정 ' + events.length + '개예요.', ...lines].join('\n') : day + '에는 예정된 일정이 없어요.', {
+      ttl: 12000, actions: showCalendar ? [{ label: '달력에서 보기', run: () => { openBoard(undefined, date); $('#overview-schedule')?.scrollIntoView({block:'nearest'}); } }] : [],
+    });
   }
   if (isWeatherAsk(text)) return askWeather(text);
   setMood('think'); say('정리하고 있어요…', { menu: false, ttl: 0 });
@@ -1522,7 +1613,7 @@ function handleEdge(c) {
       edgeT = setTimeout(async () => {
         if (edgeSide !== key || !canPeek()) return;
         if (!c.on && api.showPeekDisplay && !await api.showPeekDisplay(c.displayId, c.edge)) return;
-        if (edgeSide === key && edgeKey(cursor) === key) openPeek(c.edge, cursor.y);
+        if (edgeSide === key && edgeKey(cursor) === key) openPeek(c.edge, cursor.y); // @pet-tip peek:edge 책갈피가 접혀 있을 때 최근 메모가 궁금하면 가장자리 미리보기를 켜고 화면 왼쪽이나 오른쪽 끝에 커서를 잠깐 두어
       }, +S.settings.peekDelay || DEFAULTS.peekDelay);
     }
   } else if (!c.edge) { edgeSide = null; clearTimeout(edgeT); }
@@ -1540,7 +1631,7 @@ function openPeek(side, y) {
 function renderPeek() {
   const el = $('#peek'), n = peek.list[peek.idx];
   const charBox = h('div', { class: 'pc', title: '우클릭으로 미리보기 닫기',
-    html: C.charHTML(S.settings.character, S.settings.customChar), oncontextmenu: (e) => { e.preventDefault(); dismissPeek(); } });
+    html: C.charHTML(S.settings.character, S.settings.customChar), oncontextmenu: (e) => { e.preventDefault(); dismissPeek(); } }); // @pet-tip peek:dismiss 가장자리 미리보기를 닫으려면 그 안의 캐릭터를 우클릭해
   const close = h('button', { class: 'peek-close', type: 'button', 'aria-label': '미리보기 닫기', title: '닫기', onclick: (event) => { event.stopPropagation(); dismissPeek(); }, html: ico('x', 14) });
   if (!n) {
     el.replaceChildren(h('div', { class: 'pcard' }, close, charBox, h('div', { class: 'pk' }, '메모가 없어요'), h('div', { class: 'pt' }, '저를 눌러서 첫 메모를 적어보세요.')));
@@ -1572,10 +1663,11 @@ function dismissPeek() {
   closePeek();
   edgeSide = edgeKey(cursor);
 }
-$('#peek').addEventListener('wheel', (e) => { if (peek.list.length < 2) return; e.preventDefault(); peek.idx = (peek.idx + (e.deltaY > 0 ? 1 : -1) + peek.list.length) % peek.list.length; renderPeek(); }, { passive: false });
+$('#peek').addEventListener('wheel', (e) => { if (peek.list.length < 2) return; e.preventDefault(); peek.idx = (peek.idx + (e.deltaY > 0 ? 1 : -1) + peek.list.length) % peek.list.length; renderPeek(); }, { passive: false }); // @pet-tip peek:wheel 가장자리 미리보기에서 다른 메모도 보려면 마우스 휠을 굴려
 
 /* ─────────── 일정 정리 화면 ─────────── */
-function refreshAgenda() {
+function refreshAgenda(calendarOnly = false) {
+  if (!calendarOnly && $('#overview-schedule')) return renderBoard();
   $('#overview-schedule')?.replaceWith(overviewSchedule());
 }
 function scheduleRow(n, e) {
@@ -1591,10 +1683,11 @@ function scheduleRow(n, e) {
       h('div', { class: 'am' },
         h('span', {}, e.allDay ? '종일' : fmtTime(new Date(e.at))),
         h('span', { class: 'kwchip', style: `background:${t.bg};color:${t.ink}` }, memoTitle(n) || '메모'),
-        h('select', { class: 'rep', 'aria-label': '반복', onchange: (ev) => { e.repeat = ev.target.value; save(); } },
+        h('select', { class: 'rep', 'aria-label': '반복', onchange: (ev) => { e.repeat = ev.target.value; save(); refreshAgenda(); } },
           [['none', '한 번'], ['daily', '매일'], ['weekly', '매주']].map(([v, l]) => h('option', { value: v, selected: e.repeat === v }, l))),
         h('select', { class: 'rep', 'aria-label': '미리 알림', title: '미리 알림', onchange: (ev) => { e.pre = +ev.target.value; e.preFired = false; save(); } },
           [[0, '미리 알림 없음'], [10, '10분 전'], [30, '30분 전'], [60, '1시간 전'], [180, '3시간 전'], [1440, '하루 전']].map(([v, l]) => h('option', { value: v, selected: e.pre === v }, l))),
+        e.alarm ? alarmCleanupOption(n) : null,
         e.allDay && !e.alarm ? h('button',{class:'ib',type:'button',title:'알람 시간 선택','aria-label':'알람 시간 선택',onclick:()=>{
           openNote(n.id);
           if (!basicDetails) $('#sheet [aria-label="메모 상세"]')?.click();
@@ -1617,10 +1710,11 @@ function demoAlarm() {
 
 /* ─────────── 설정 ─────────── */
 async function openSettings() {
-  if (modalKind === 'board') closeBoard();
+  if (modalKind === 'board') closeBoard('settings');
   closePeek(); closeBubble();
+  modalOpen = true; modalKind = 'settings'; applyMode(); api.focus();
   keys = await api.keyStatus();
-  modalOpen = true; modalKind = 'settings'; updateHit(); api.focus();
+  if (modalKind !== 'settings') return;
   const m = $('#modal'); m.hidden = false;
   const st = S.settings;
   const notionPanel = h('div',{});
@@ -1681,7 +1775,7 @@ async function openSettings() {
       render();
     }
   };
-  const settingLabels = { side: '책갈피 위치', modeOverride: '표시 방식', peek: '가장자리 미리보기', peekDelay: '미리보기 속도', petSize: '펫 크기', noteFontSize: '메모 글자 크기', proPreview: 'Pro 미리보기', autoOrganize: '메모를 접으면 자동 정리', preDeadline: '마감 미리 알림', preNormal: '일정 미리 알림', morningBrief: '아침 브리핑', petScheduleBrief: '펫 일정 안내', petGuides: '펫 기능 가이드', launchAtLogin: '컴퓨터 켤 때 실행' };
+  const settingLabels = { side: '책갈피 위치', modeOverride: '표시 방식', peek: '가장자리 미리보기', peekDelay: '미리보기 속도', petSize: '펫 크기', petVolume: '펫 효과음', noteFontSize: '메모 글자 크기', proPreview: 'Pro 미리보기', autoOrganize: '메모를 접으면 자동 정리', preDeadline: '마감 미리 알림', preNormal: '일정 미리 알림', morningBrief: '아침 브리핑', petScheduleBrief: '펫 일정 안내', petNoteChatter: '메모 이야기', petGuides: '펫 기능 설명', launchAtLogin: '컴퓨터 켤 때 실행' };
   const settingControl = (key, opts, after) => {
     const label = settingLabels[key];
     const update = value => { st[key] = value; save(); after?.(); };
@@ -1703,13 +1797,32 @@ async function openSettings() {
     return h('select', { 'aria-label': label, onchange: e => update(e.target.value) },
       opts.map(([value, text]) => h('option', { value, selected: value === st[key] }, text)));
   };
-  async function resetSettings() {
+  function confirmReset(event) {
+    const opener = event.currentTarget;
+    const dialog = h('dialog', { class: 'reset-confirm', 'aria-labelledby': 'reset-heading', 'aria-describedby': 'reset-description' },
+      h('h3', { id: 'reset-heading' }, '설정을 기본값으로 되돌릴까요?'),
+      h('p', { id: 'reset-description' }, '펫 이름과 크기, 책갈피 위치, 알림과 편지 시간 등이 초기화돼요. 지금 테마와 캐릭터, 작성한 메모는 유지돼요.'),
+      h('div', { class: 'reset-actions' },
+        h('button', { class:'btn', type:'button', autofocus:true, onclick:() => finish(false) }, '취소'),
+        h('button', { class:'btn', type:'button', onclick:() => finish(true) }, '초기화하기')));
+    dialog.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
+    dialog.addEventListener('cancel', e => { e.preventDefault(); finish(false); });
+    function finish(confirmed) {
+      dialog.close();
+      dialog.remove();
+      if (confirmed) resetSettings();
+      m.querySelector('.settings-head button')?.focus();
+    }
+    opener.closest('.settings-panel').append(dialog);
+    dialog.showModal();
+  }
+  function resetSettings() {
     if (characterBusy) return;
     for (const key of [...Object.keys(settingLabels), 'petName', 'weatherCity', 'letterDay', 'letterTime']) st[key] = DEFAULTS[key];
     dockFolded = false;
-    applyNoteFont(); api.applySettings({ overviewCards: visibleOverviewCards(), petGuides: st.petGuides, petSize: st.petSize, launchAtLogin: st.launchAtLogin, modeOverride: st.modeOverride, proPreview: st.proPreview });
+    applyNoteFont(); api.applySettings({ ...memoFeatureSettings(), petGuides: st.petGuides, petSize: st.petSize, petVolume: st.petVolume, launchAtLogin: st.launchAtLogin, modeOverride: st.modeOverride, proPreview: st.proPreview });
     applySide(); applyMode(); queuePerch();
-    await chooseCharacter(DEFAULTS.character);
+    renderTabs();
     refreshOpenCards();
     save(); render();
   }
@@ -1772,7 +1885,7 @@ async function openSettings() {
   const armedDel = {};
   const secManager = () => h('div', { class: 'secman' },
     S.sections.map((x) => h('div', { class: 'row' },
-      h('input', { type: 'text', value: x.name, maxlength: '10', 'aria-label': '섹션 이름', style: 'flex:0 1 150px;min-width:90px', onchange: (e) => { x.name = e.target.value.trim() || x.name; save(); renderTabs(); } }),
+      h('input', { type: 'text', value: x.name, maxlength: '10', 'aria-label': '섹션 이름', style: 'flex:0 1 150px;min-width:90px', onchange: (e) => { x.name = P.shortSectionName(e.target.value) || x.name; delete x.originalName; e.target.value = x.name; save(); renderTabs(); } }),
       h('span', { class: 'secsw' }, sectionPalette().map((c, i) => h('button', { type: 'button', class: 'sw', 'aria-label': `색 ${i + 1}`, 'aria-pressed': String((x.color || 0) % SEC_COLORS.length === i), style: `background:${c.bg}`, onclick: () => { x.color = i; save(); renderTabs(); render(); } }))),
       h('span', { class: 'lbl' }, `메모 ${notesIn(x.id).length}개`),
       h('button', { class: 'btn' + (armedDel[x.id] ? ' del armed' : ''), type: 'button', onclick: () => {
@@ -1789,7 +1902,7 @@ async function openSettings() {
     if (m.hidden || modalKind !== 'settings') return;
     const panelScroll = m.querySelector('.panel')?.scrollTop || 0;
     const panel = h('div', { class: 'panel settings-panel', role: 'dialog', 'aria-label': '설정' },
-      h('header', { class: 'settings-head' }, h('h3', {}, '설정'), h('button', { class: 'btn', type: 'button', disabled: characterBusy, onclick: resetSettings }, '기본값으로'), h('button', { class: 'btn icon', type: 'button', 'aria-label': '닫기', onclick: closeSettings, html: ico('x', 16) })),
+      h('header', { class: 'settings-head' }, h('h3', {}, '설정'), h('button', { class: 'btn', type: 'button', disabled: characterBusy, onclick: confirmReset }, '기본값으로'), h('button', { class: 'btn icon', type: 'button', 'aria-label': '닫기', onclick: returnToDashboard, html: ico('x', 16) })),
       h('p', { class: 'note settings-intro' }, '추천 기본값이 맞춰져 있어요. 필요한 것만 바꾸세요.'),
       h('h4', {}, 'AI 비서 · 데스크톱 펫'),
       h('div', { class: 'chars' },
@@ -1808,8 +1921,10 @@ async function openSettings() {
       })),
       h('p', { class: 'note' }, '우클릭하면 책갈피가 열리고 닫혀요. 오른쪽 버튼을 1초 누르면 오늘 브리핑을 볼 수 있어요.'),
       h('div', { class: 'row' }, h('label', { style: 'min-width:96px' }, '가장자리 미리보기'), settingControl('peek', [[true, '켜기'], [false, '끄기']])),
-      h('div', { class: 'row' }, h('label', {}, '미리보기 속도'), settingControl('peekDelay', [[200, '0.2초'], [600, '0.6초'], [700, '0.7초 (기본)']])),
+      h('div', { class: 'row' }, h('label', {}, '미리보기 속도'), settingControl('peekDelay', [[200, '0.2초'], [600, '0.6초'], [1000, '1초 (기본)']])),
       h('div', { class: 'row' }, h('label', {}, '펫 크기'), settingControl('petSize', [56, 64, 72, 80, 88, 96, 112, 128].map((size) => [size, size + 'px']), () => { applyNoteFont(); api.applySettings({ petSize: st.petSize }); queuePerch(); })),
+      h('div', { class: 'row' }, h('label', {}, '펫 효과음'), settingControl('petVolume', Array.from({ length: 101 }, (_, value) => [value, value === 0 ? '음소거' : value + '%']), () => api.applySettings({ petVolume: st.petVolume }))),
+      h('div', { class: 'row' }, h('label', { style: 'min-width:96px' }, '펫 기능 설명'), settingControl('petGuides', [[true, '켜기'], [false, '끄기']], () => api.applySettings({ petGuides: st.petGuides }))),
       h('div', { class: 'row' }, h('label', {}, '메모 글자 크기'), settingControl('noteFontSize', [12, 14, 15, 16, 18, 20, 24].map(size => [size, size + 'px']), applyNoteFont)),
       api.petVisible ? h('div', { class: 'row' }, h('label', {}, '움직이는 데스크톱 펫'),
         h('button', { type: 'button', class: 'setting-switch', role: 'switch', 'aria-label': '움직이는 데스크톱 펫', 'aria-checked': String(petVisible === true), onclick: async () => {
@@ -1861,8 +1976,9 @@ async function openSettings() {
       h('div', { class: 'row' }, h('label', { style: 'min-width:96px' }, '마감 미리 알림'), settingControl('preDeadline', [[0, '없음'], [30, '30분 전'], [60, '1시간 전'], [180, '3시간 전'], [1440, '하루 전']])),
       h('div', { class: 'row' }, h('label', { style: 'min-width:96px' }, '일정 미리 알림'), settingControl('preNormal', [[0, '없음'], [10, '10분 전'], [30, '30분 전'], [60, '1시간 전']])),
       h('div', { class: 'row' }, h('label', { style: 'min-width:96px' }, '아침 브리핑'), settingControl('morningBrief', [[true, '켜기'], [false, '끄기']])),
-      h('div', { class: 'row' }, h('label', { style: 'min-width:96px' }, '펫 기능 가이드'), settingControl('petGuides', [[true, '켜기'], [false, '끄기']], () => api.applySettings({ petGuides: st.petGuides }))),
       h('div', { class: 'row' }, h('label', { style: 'min-width:96px' }, '펫 일정 안내'), settingControl('petScheduleBrief', [[true, '켜기'], [false, '끄기']])),
+      h('div', { class: 'row' }, h('label', {}, '메모 이야기'), settingControl('petNoteChatter', [['local','기기에서'],['ai','AI로 (개인 키)'],['off','끄기']])),
+      h('small', { class:'hint' }, 'AI를 선택하면 가끔 메모 한 개의 제목과 본문 일부를 연결한 OpenAI 또는 Claude로 보내요.'),
       api.notion ? notionPanel : null,
       h('h4', {}, 'AI 연결'),
       keys.builtin ? builtinAI() : [
@@ -1879,8 +1995,11 @@ async function openSettings() {
     m.replaceChildren(panel);
     panel.scrollTop = panelScroll;
   }
-  m.onpointerdown = (e) => { if (e.target === m) closeSettings(); };
+  m.onpointerdown = (e) => { if (e.target === m) returnToDashboard(); };
   render();
+}
+function returnToDashboard() {
+  openBoard();
 }
 function closeSettings() { modalOpen = false; modalKind = ''; $('#modal').hidden = true; $('#modal').replaceChildren(); renderTabs(); applyMode(); updateHit(); }
 
@@ -1895,7 +2014,7 @@ let overviewPinnedOnly = false;
 let overviewEditing = false;
 const overviewCardLabels = {
   assistant: '오늘',
-  schedule: '이번 주 일정',
+  schedule: '일정 달력',
   memos: '메모 모아보기',
   ai: 'AI 정리',
   trash: '휴지통',
@@ -1921,6 +2040,55 @@ function normalizeOverviewLayout(saved) {
 }
 
 const mergeReview = { busy: false, message: '', pairs: [], run: 0 };
+const expiredSelection = new Set();
+
+function expiredAlarmControls() {
+  const now = Date.now();
+  const rows = S.notes.map(note => ({ note, at: expiredAlarmAt(note, now) }))
+    .filter(row => row.at !== null).sort((a, b) => b.at - a.at);
+  const previous = $('#expired-alarms');
+  const details = h('details', { id: 'expired-alarms', class: 'overview-merge', open: previous?.open },
+    h('summary', {}, `지난 알람 메모 (${rows.length})`));
+  if (!rows.length) {
+    details.append(h('p', { class: 'overview-muted' }, '정리할 메모가 없어요.'));
+    return details;
+  }
+  const remove = h('button', { class: 'btn', type: 'button', onclick: () => {
+    const when = Date.now();
+    trashNotes(rows.map(row => row.note).filter(n => expiredSelection.has(n.id) && expiredAlarmAt(n, when) !== null), true);
+  } });
+  const all = h('input', { type: 'checkbox', onchange: () => {
+    for (const { note } of rows) {
+      if (all.checked) expiredSelection.add(note.id);
+      else expiredSelection.delete(note.id);
+    }
+    update();
+  } });
+  const inputs = rows.map(({ note, at }) => {
+    const input = h('input', { type: 'checkbox', onchange: () => {
+      if (input.checked) expiredSelection.add(note.id);
+      else expiredSelection.delete(note.id);
+      update();
+    } });
+    return h('label', { class: 'alarm-cleanup-option' }, input, memoTitle(note) || note.text.slice(0, 40) || '메모', ' · ', fmtWhen(at));
+  });
+  function update() {
+    let count = 0;
+    rows.forEach(({ note }, i) => {
+      const checked = expiredSelection.has(note.id);
+      inputs[i].firstChild.checked = checked;
+      if (checked) count++;
+    });
+    all.checked = count === rows.length;
+    all.indeterminate = count > 0 && !all.checked;
+    remove.disabled = !count;
+    remove.textContent = `선택한 메모 ${count}개 휴지통으로`;
+  }
+  update();
+  details.append(h('label', { class: 'alarm-cleanup-option' }, all, '전체 선택'),
+    h('div', { class: 'expired-alarm-list' }, inputs), remove);
+  return details;
+}
 function mergeSource(note) { return [memoTitle(note), note.text]; }
 async function findMergeCandidates() {
   if (mergeReview.busy) return;
@@ -2006,30 +2174,31 @@ function mergeControls(total) {
     }));
 }
 let viewingTrash = false;
-function openBoard(filter) {
+function openBoard(filter, date = new Date()) {
   letterView = false;
   viewingTrash = false;
-  overviewDay = startOfDay(new Date());
-  if (openId) closeAll();
+  overviewDay = startOfDay(date);
+  if (openId) closeAll({ keepDock: !$('#stage').classList.contains('dock-hidden') });
   closePeek(); closeBubble();
   if (filter !== undefined) boardFilter = filter;
   if (boardFilter !== 'all' && boardFilter !== '' && !secById(boardFilter)) boardFilter = 'all';
   modalOpen = true; modalKind = 'board'; updateHit(); api.focus();
-  summoned = true;
   const m = $('#modal'); m.onpointerdown = null; m.hidden = false; m.classList.add('boardwrap');
   $('#stage').classList.add('overview-open');
   renderTabs();
   applyMode();
   renderBoard();
+  placeBookmarkPet();
   updateHit();
   $('.overview-close')?.focus({ preventScroll: true });
 }
-function closeBoard() {
+function closeBoard(destination) {
+  expiredSelection.clear();
   ++mergeReview.run;
   Object.assign(mergeReview, { busy: false, message: '', pairs: [] });
   overviewEditing = false;
   overviewAiSearch = null;
-  modalOpen = false; modalKind = '';
+  modalOpen = destination === 'settings'; modalKind = modalOpen ? 'settings' : '';
   const m = $('#modal'); m.hidden = true; m.classList.remove('boardwrap'); m.replaceChildren(); m.onpointerdown = null;
   $('#stage').classList.remove('overview-open');
   renderTabs();
@@ -2043,7 +2212,7 @@ function overviewLayoutEditor(layout) {
     const index = layout.findIndex((card) => card.id === id);
     if (action === 'visibility') {
       layout[index].hidden = !layout[index].hidden;
-      api.applySettings({ overviewCards: visibleOverviewCards() });
+      api.applySettings({ ...memoFeatureSettings() });
     } else {
       const targetIndex = index + (action === 'up' ? -1 : 1);
       if (targetIndex < 0 || targetIndex >= layout.length) return;
@@ -2068,25 +2237,31 @@ function overviewLayoutEditor(layout) {
         control('visibility', hidden ? '표시' : '숨기기'));
     })));
 }
-const boardHash = () => S.settings.character + "|" + S.notes.map((n) => n.id + noteHash(n) + secIdOf(n)).join('|');
+const eventClock = e => e.allDay ? '종일' : fmtTime(new Date(e.at));
+const summaryNotes = () => S.notes.filter(n => !isEmpty(n)).slice(0, 80).map(n => ({
+  section: secOf(n).name, keyword: n.keyword, title: n.title, text: n.text.slice(0, 600),
+  events: n.events.filter(e => !e.done).map(e => new Date(e.at).getFullYear() + '년 ' + fmtDate(new Date(e.at)) + ' ' + eventClock(e) + ' ' + e.title + (e.deadline ? ' (마감)' : '')),
+}));
+const boardHash = (notes = summaryNotes()) => JSON.stringify([P.isoLocal(new Date()).slice(0,10), S.settings.character, S.notes.filter(n => !isEmpty(n)).length, notes]);
+let boardSummaryBusy = false;
 function boardOverview() {
   const notes = S.notes.filter((n) => !isEmpty(n)), now = Date.now(), lines = [];
   const today = todayEvents();
-  lines.push(today.length ? `오늘 할 일 ${today.length}개: ${today.slice(0, 3).map((x) => `${fmtTime(new Date(x.e.at))} ${x.e.title}`).join(', ')}${today.length > 3 ? ' 외' : ''}` : '오늘 잡힌 일정은 없어요.');
+  lines.push(today.length ? `오늘 할 일 ${today.length}개: ${today.slice(0, 3).map((x) => `${eventClock(x.e)} ${x.e.title}`).join(', ')}${today.length > 3 ? ' 외' : ''}` : '오늘 잡힌 일정은 없어요.');
   const dls = []; S.notes.forEach((n) => n.events.forEach((e) => { if (e.deadline && !e.done && e.at > now) dls.push(e); })); dls.sort((a, b) => a.at - b.at);
-  if (dls.length) lines.push(`다가오는 마감: ${dls.slice(0, 3).map((e) => `${e.title} (${fmtWhen(e.at)})`).join(', ')}`);
+  if (dls.length) lines.push(`다가오는 마감: ${dls.slice(0, 3).map((e) => `${e.title} (${fmtDate(new Date(e.at))} ${eventClock(e)})`).join(', ')}`);
   for (const x of [...S.sections, INBOX]) { const l = notesIn(x.id).filter((n) => !isEmpty(n)); if (l.length) lines.push(`[${x.name}] ${l.length}개 · ${l.slice(0, 4).map((n) => memoTitle(n) || '메모').join(', ')}${l.length > 4 ? ' …' : ''}`); }
   return { head: voiceLine('noteSummary', { notes: notes.length, sections: S.sections.length }, `메모 ${notes.length}개가 섹션 ${S.sections.length}개에 정리돼 있어요.`), lines };
 }
 async function aiBoardSummary(btn) {
   btn.disabled = true; btn.replaceChildren(iel('sparkle', 14), '요약하는 중…'); setMood('think');
-  const notes = S.notes.filter((n) => !isEmpty(n)).map((n) => ({ section: secOf(n).name, keyword: n.keyword, title: n.title, text: n.text.slice(0, 600),
-    events: n.events.filter((e) => !e.done).map((e) => `${fmtDate(new Date(e.at))} ${fmtTime(new Date(e.at))} ${e.title}${e.deadline ? ' (마감)' : ''}`) }));
-  const hash = boardHash();
+  boardSummaryBusy = true;
+  const notes = summaryNotes();
+  const hash = boardHash(notes);
   const voice = voiceFor()?.description || "";
   const r = keys.anthropic && api.summarize ? await api.summarize({ notes, voice }).catch(() => ({ ok: false })) : { ok: false, reason: 'nokey' };
-  if (r.ok && r.text && hash !== boardHash()) { setMood('idle'); return; }
-  if (r.ok && r.text) { S.boardAI = { hash, text: r.text.trim(), at: Date.now() }; save(); }
+  boardSummaryBusy = false;
+  if (r.ok && r.text) { if (hash === boardHash()) S.boardAI = { hash, text: r.text.trim(), at: Date.now() }; save(); }
   else toast({ title: r.reason === 'nokey' ? 'AI 요약에는 Claude 연결이 필요해요' : 'AI 요약을 하지 못했어요', body: r.error || (r.reason === 'nokey' ? '설정 → AI 연결을 확인해 주세요. 지금은 기본 요약을 보여드려요.' : ''), ttl: 5000 });
   setMood('idle'); if (modalKind === 'board') renderBoard();
 }
@@ -2111,7 +2286,7 @@ function boardNote(n) {
       }
     } }, iel('pin', 15));
   const pc = paperOf(n);
-  const el = h('div', { class: 'overview-item', style: pc ? `--paper-dot:${pc.bg}` : null },
+  const el = h('div', { class: 'overview-item', 'data-note-id': n.id, style: pc ? `--paper-dot:${pc.bg}` : null },
     toggle,
     h('button', { class: 'overview-note-open', type: 'button', 'aria-label': `${title} 메모 열기`, title, onclick: () => openNote(n.id) },
       h('span', { class: 'overview-note-text' }, h('span', {}, title),
@@ -2150,6 +2325,10 @@ async function searchOverviewNotes(key, query, candidates) {
 }
 
 function renderOverviewNotes() {
+  populateOverviewNotes();
+  refreshOverviewAction();
+}
+function populateOverviewNotes() {
   const groups = $('#overview-groups');
   if (!groups) return;
   groups.replaceChildren();
@@ -2187,6 +2366,7 @@ function renderOverviewNotes() {
     const notes = search.ids.map((id) => candidates.find((n) => n.id === id)).filter(Boolean);
     groups.append(h('p', { class: 'overview-muted', role: 'status' },
       notes.length ? `AI가 찾은 관련 메모 ${notes.length}개` : voiceLine('notFound', {}, 'AI도 관련 메모를 찾지 못했어요.')));
+    if (count && notes.length) count.textContent = '';
     if (notes.length) groups.append(h('div', { class: 'overview-items' }, notes.map(boardNote)));
     return;
   }
@@ -2203,6 +2383,13 @@ function renderOverviewNotes() {
 }
 
 function refreshOverviewAction() {
+  const scope = $('#overview-selected-scope');
+  if (scope) {
+    const visible = new Set(Array.from(document.querySelectorAll('#overview-groups [data-note-id]'), row => row.dataset.noteId));
+    const hidden = [...overviewSelected].filter(id => !visible.has(id)).length;
+    scope.hidden = !overviewSelected.size;
+    scope.firstChild.textContent = '선택 ' + overviewSelected.size + '개' + (hidden ? ' · 현재 목록 밖 ' + hidden + '개' : '');
+  }
   const find = $('#overview-merge-find');
   if (find) find.textContent = overviewSelected.size ? '선택한 메모에서 병합 후보 찾기' : '비슷한 메모 찾기';
   const button = $('#overview-organize');
@@ -2214,30 +2401,49 @@ function refreshOverviewAction() {
     ? `선택한 메모 ${selected.length}개에서 요점과 일정을 찾아요.` : '메모 목록에서 정리할 메모를 선택하세요.';
 }
 
+function eventsForDate(date, all = S.notes.flatMap(n => n.events.map(e => ({n,e})))) {
+  const minutes = e => { const d = new Date(e.at); return e.allDay ? -1 : d.getHours()*60 + d.getMinutes(); };
+  return all.filter(({e}) => P.occursOn(e,date)).sort((a,b) => minutes(a.e)-minutes(b.e));
+}
+
 function overviewSchedule() {
   const date = overviewDay;
   const today = startOfDay(new Date());
-  const todayCount = todayEvents().length;
+  const monthly = S.settings.calendarView === 'month';
   const dateKey = P.isoLocal(date).slice(0, 10);
-  const monday = addDays(date, -((date.getDay() + 6) % 7));
-  const allEvents = S.notes.flatMap((n) => n.events.map((e) => ({ n, e })));
-  const events = allEvents.filter(({ e }) => startOfDay(new Date(e.at)).getTime() === date.getTime())
-    .sort((a, b) => a.e.at - b.e.at);
-  const active = events.filter(({ e }) => !e.done);
-  const markedDays = new Set(allEvents.filter(({ e }) => !e.done).map(({ e }) => startOfDay(new Date(e.at)).getTime()));
-  const days = Array.from({ length: 7 }, (_, offset) => {
-    const day = addDays(monday, offset);
-    const marked = markedDays.has(day.getTime());
+  const first = monthly ? new Date(date.getFullYear(),date.getMonth(),1) : date;
+  const monday = addDays(first, -((first.getDay()+6)%7));
+  const last = new Date(date.getFullYear(),date.getMonth()+1,0);
+  const cells = monthly ? 7 * Math.ceil((((first.getDay()+6)%7)+last.getDate())/7) : 7;
+  const allEvents = S.notes.flatMap(n => n.events.map(e => ({n,e})));
+  const events = eventsForDate(date,allEvents);
+  const active = events.filter(({e}) => !e.done);
+  const management = events.filter(({e}) => +startOfDay(new Date(e.at)) === +date);
+  const range = monthly ? date.getFullYear() + '년 ' + (date.getMonth()+1) + '월' :
+    monday.getFullYear() + '년 ' + fmtDate(monday) + ' – ' + (monday.getFullYear() !== addDays(monday,6).getFullYear() ? addDays(monday,6).getFullYear() + '년 ' : '') + fmtDate(addDays(monday,6));
+  const change = (next, focus) => { overviewDay = next; refreshAgenda(true); $(focus)?.focus({preventScroll:true}); };
+  const nav = (step) => {
+    let next = addDays(date,step*7);
+    if (monthly) {
+      next = new Date(date.getFullYear(),date.getMonth()+step,1);
+      next.setDate(Math.min(date.getDate(),new Date(next.getFullYear(),next.getMonth()+1,0).getDate()));
+    }
+    change(next,step < 0 ? '#calendar-prev' : '#calendar-next');
+  };
+  const days = Array.from({length:cells}, (_,offset) => {
+    const day = addDays(monday,offset);
+    if (monthly && day.getMonth() !== date.getMonth()) return h('span', {'aria-hidden':'true'});
+    const marked = allEvents.some(({e}) => !e.done && P.occursOn(e,day));
     return h('button', {
       class: 'upcoming-day', type: 'button', 'aria-pressed': String(day.getTime() === date.getTime()),
       'aria-current': day.getTime() === today.getTime() ? 'date' : null,
       'aria-label': `${fmtDate(day)}${marked ? ', 일정 있음' : ''}`,
       onclick: () => {
         overviewDay = day;
-        refreshAgenda();
+        refreshAgenda(true);
         $('.upcoming-day[aria-pressed="true"]')?.focus({ preventScroll: true });
       },
-    }, h('small', {}, WD[day.getDay()]), h('strong', {}, day.getDate()),
+    }, monthly ? null : h('small', {}, WD[day.getDay()]), h('strong', {}, day.getDate()),
     h('span', { class: marked ? 'upcoming-dot' : 'upcoming-dot empty-dot', 'aria-hidden': 'true' }));
   });
   const manageOpen = $('.upcoming-manage')?.open === true;
@@ -2245,27 +2451,35 @@ function overviewSchedule() {
     onchange: () => {
       if (!input.value) return;
       overviewDay = startOfDay(new Date(input.value + 'T00:00:00'));
-      refreshAgenda();
+      refreshAgenda(true);
       $('#overview-date')?.focus({ preventScroll: true });
     },
   });
   return h('section', { class: 'overview-card upcoming-card', id: 'overview-schedule', 'aria-label': '일정' },
-    h('header', { class: 'overview-row upcoming-head' }, h('h2', {}, '이번 주 일정'), h('span', {}, `오늘 일정 ${todayCount}개`)),
-    h('div', { class: 'upcoming-week', role: 'group', 'aria-label': `${fmtDate(monday)}부터 일주일` }, days),
+    h('header', {class:'overview-row upcoming-head'}, h('h2', {}, '일정 달력'),
+      h('div', {class:'calendar-head-actions'},
+      h('button', {id:'calendar-today',class:'overview-link',type:'button',onclick:()=>change(today,'#calendar-today')},'오늘'),
+      h('button', {id:'calendar-mode', class:'btn', type:'button', 'aria-pressed':String(monthly), onclick:() => {
+        S.settings.calendarView = monthly ? 'week' : 'month'; save(); change(date,'#calendar-mode');
+      }}, monthly ? '주간 보기' : '월간 보기'))),
+    h('div', {class:'calendar-nav'},
+      h('button', {id:'calendar-prev', class:'overview-icon',type:'button','aria-label':monthly?'이전 달':'이전 주',onclick:()=>nav(-1)}, '‹'),
+      h('strong', {role:'status',title:range,'aria-label':range}, monthly ? range :
+        monday.getFullYear() + ' · ' + (monday.getMonth()+1) + '/' + monday.getDate() + ' – ' + (addDays(monday,6).getMonth()+1) + '/' + addDays(monday,6).getDate()),
+      h('button', {id:'calendar-next', class:'overview-icon',type:'button','aria-label':monthly?'다음 달':'다음 주',onclick:()=>nav(1)}, '›')),
+    h('div', { class:'upcoming-week' + (monthly?' calendar-month':''),role:'group','aria-label':range },
+      monthly ? ['월','화','수','목','금','토','일'].map(d=>h('small', {class:'calendar-weekday'},d)) : null, days),
+    h('p', {class:'calendar-count'},fmtDate(date) + ' · 예정 ' + active.length + '개'),
     active.length ? h('ul', { class: 'upcoming-events' }, active.map(({ n, e }) =>
       h('li', {}, h('button', { type: 'button', onclick: () => openNote(n.id) },
         h('span', { class: 'upcoming-event-dot', 'aria-hidden': 'true' }),
         h('span', { class: 'upcoming-event-title' }, e.title),
-        h('time', { datetime: P.isoLocal(new Date(e.at)) }, e.allDay ? '종일' : upcomingTime.format(e.at))))))
+        h('time', { datetime: dateKey }, e.allDay ? '종일' : upcomingTime.format(e.at))))))
       : h('p', { class: 'overview-muted' }, '등록된 일정이 없어요.'),
     h('details', { class: 'upcoming-manage', open: manageOpen }, h('summary', {}, '일정 관리'),
-      h('div', { class: 'overview-row overview-calendar' }, input,
-        h('button', { class: 'overview-link', type: 'button', onclick: () => {
-          overviewDay = startOfDay(new Date());
-          refreshAgenda();
-          $('.upcoming-day[aria-current="date"]')?.focus({ preventScroll: true });
-        } }, '오늘')),
-      h('div', { class: 'overview-schedule-list' }, events.map(({ n, e }) => scheduleRow(n, e))),
+      h('div', { class: 'overview-row overview-calendar' }, input),
+      h('div', { class: 'overview-schedule-list' }, management.map(({ n, e }) => scheduleRow(n, e))),
+      events.length > management.length ? h('small', {}, '반복 일정은 원본 메모에서 관리해요.') : null,
       h('div', { class: 'overview-schedule-actions' },
         h('button', { class: 'overview-link', type: 'button', onclick: rescan }, '메모에서 일정 찾기'),
         h('button', { class: 'overview-link', type: 'button', onclick: demoAlarm }, '알람 체험'))));
@@ -2370,10 +2584,17 @@ function renderBoard() {
     h('button', { type: 'button', 'aria-pressed': String(boardFilter === 'all'), onclick: () => { boardFilter = 'all'; renderBoard(); } }, `전체 ${total}`),
     secs.map((x) => { const c = secColor(x); return h('button', { type: 'button', 'aria-pressed': String(boardFilter === x.id), style: `--tc:${c.bg};--ti:${c.ink}`, onclick: () => { boardFilter = x.id; renderBoard(); } }, `${x.name} ${live(x.id).length}`); }));
   const groups = h('div', { id: 'overview-groups' });
-  const quick = h('input', { type: 'text', placeholder: '메모를 입력하세요', 'aria-label': '빠른 메모', required: true });
+  const quick = h('input', { type: 'text', placeholder: '메모 쓰기', 'aria-label': '빠른 메모', required: true });
   const quickSection = h('select', { class: 'overview-quick-section', 'aria-label': '빠른 메모 섹션' },
     h('option', { value: '' }, '분류 없음'),
     S.sections.map((section) => h('option', { value: section.id, selected: section.id === openSec }, section.name)));
+  if (S.overviewDraft) {
+    quick.value = S.overviewDraft.text || '';
+    quickSection.value = secById(S.overviewDraft.section) ? S.overviewDraft.section : '';
+  }
+  quick.oninput = quickSection.onchange = () => {
+    S.overviewDraft = {text:quick.value, section:quickSection.value}; save();
+  };
   const weatherValue = h('dd', {}, '—');
   const weatherSource = h('small', {class:'weather-source', hidden:true});
   const weatherLabel = h('dt', {}, '날씨');
@@ -2386,7 +2607,7 @@ function renderBoard() {
     onkeydown: (e) => {
       if (e.key !== 'Escape' || !e.currentTarget.value) return;
       e.preventDefault(); e.stopPropagation();
-      overviewQuery = e.currentTarget.value = ''; renderOverviewNotes();
+      overviewQuery = e.currentTarget.value = ''; renderOverviewNotes(); // @pet-tip board:search-escape 전체보기 검색창에 적은 검색어를 한 번에 지우려면 Esc를 눌러
     } });
   const cards = {
     trash: h('button', { class: 'overview-card overview-trash', type: 'button',
@@ -2395,7 +2616,7 @@ function renderBoard() {
     assistant: h('section', { class: 'overview-card overview-assistant' },
       h('header', { class: 'overview-row' },
         h('h2', {}, '오늘'),
-        h('button', { class: 'overview-avatar', type: 'button', 'aria-label': C.charName(S), onclick: toggleMenu, html: perchHTML() })),
+        h('span', { class: 'overview-avatar', role: 'img', 'aria-label': C.charName(S), html: perchHTML() })),
       h('dl', { class: 'overview-today' },
         h('div', {}, weatherLabel, weatherValue),
         h('div', {}, h('dt', {}, '남은 일정'), h('dd', {}, remaining.length)),
@@ -2409,6 +2630,7 @@ function renderBoard() {
         if (!text) return;
         const note = blankNote(quickSection.value);
         note.text = text;
+        delete S.overviewDraft;
         S.notes.unshift(note);
         openNote(note.id);
       } }, quickSection, quick, h('button', { class: 'overview-icon', type: 'submit', 'aria-label': '메모 추가' }, iel('send', 16)))),
@@ -2429,7 +2651,8 @@ function renderBoard() {
           e.currentTarget.setAttribute('aria-pressed', String(overviewPinnedOnly));
           renderOverviewNotes();
         } }, iel('pin', 14), '고정한 메모')) : null,
-      chips, total ? h('small',{id:'overview-result-count',role:'status'}) : null, total ? groups : h('p', { class: 'overview-muted' }, '아직 메모가 없어요.')),
+      chips, h('div', {id:'overview-selected-scope', class:'overview-selection-scope', hidden:true},
+        h('small', {role:'status'}), h('button', {type:'button', class:'overview-link', onclick:() => {overviewSelected.clear(); renderOverviewNotes(); $('.overview-selection-toggle')?.focus();}}, '선택 해제')), total ? h('small',{id:'overview-result-count',role:'status'}) : null, total ? groups : h('p', { class: 'overview-muted' }, '아직 메모가 없어요.')),
     ai: h('section', { class: 'overview-card overview-ai' },
       h('header', { class: 'overview-row' }, h('h2', {}, 'AI 정리'),
         h('button', { id: 'overview-organize', class: 'btn primary', type: 'button', onclick: async () => {
@@ -2441,11 +2664,14 @@ function renderBoard() {
           if (modalKind === 'board') renderBoard();
         } }, '정리하기')),
       mergeControls(total),
+      expiredAlarmControls(),
       h('p', { id: 'overview-selection', class: 'overview-muted', role: 'status' }),
       h('details', { class: 'overview-summary', open: $('.overview-summary')?.open || false },
         h('summary', {}, '전체 요약'),
+        h('p', {class:'overview-muted'}, 'AI 요약 범위 · 전체 ' + total + '개 중 ' + Math.min(80,total) + '개 · 본문은 메모당 최대 600자'),
+        S.boardAI && !ai ? h('p', {role:'status'}, '메모가 바뀌어 요약 갱신이 필요해요.') : null,
         ai ? h('p', { class: 'bsum-ai' }, ai.text) : [h('p', {}, ov.head), h('ul', {}, ov.lines.map((line) => h('li', {}, line)))],
-        h('button', { class: 'btn', type: 'button', onclick: (e) => aiBoardSummary(e.currentTarget) }, iel('sparkle', 14), ai ? '다시 요약' : 'AI 요약'))),
+        h('button', { class: 'btn', type: 'button', disabled:boardSummaryBusy, onclick: (e) => aiBoardSummary(e.currentTarget) }, iel('sparkle', 14), boardSummaryBusy ? '요약하는 중…' : S.boardAI ? '다시 요약' : 'AI 요약'))),
   };
   const layout = S.settings.overviewLayout;
   const visible = layout.filter((card) => !card.hidden);
@@ -2509,7 +2735,7 @@ function seed() {
 function normalize(s) {
   if (!Array.isArray(s.trash)) s.trash = [];
   s.settings = Object.assign({}, DEFAULTS, s.settings || {});
-  if (Number(s.settings.peekDelay) === 350) s.settings.peekDelay = DEFAULTS.peekDelay;
+  if ([350, 700].includes(Number(s.settings.peekDelay))) s.settings.peekDelay = DEFAULTS.peekDelay;
   if (s.settings.character !== 'custom' && !Object.hasOwn(C.CHARS, s.settings.character)) {
     s.settings.character = DEFAULTS.character;
   }
@@ -2522,6 +2748,13 @@ function normalize(s) {
   // 이전 웹 버전(chaekgalpi-memo-v1) 데이터의 side 값을 이어받는다
   if (s.side && !s._sideMigrated) { s.settings.side = s.side; s._sideMigrated = true; }
   if (!Array.isArray(s.sections)) s.sections = DEFAULT_SECTIONS();
+  for (const section of s.sections) {
+    if (Array.from(section.name || '').length <= 5) continue;
+    const short = P.shortSectionName(section.name) || '분류';
+    if (short === section.name) continue;
+    section.originalName ??= section.name;
+    section.name = short;
+  }
   for (const n of s.notes) {
     n.events = n.events || []; n.photos = n.photos || []; n.stickers = n.stickers || []; n.summary = n.summary || [];
     delete n.audios;
@@ -2600,25 +2833,80 @@ function drawWallPet() {
     ctx.restore();
   }
 }
-let perchFrame = 0, perchedSpecies, perchOrigin;
+let perchFrame = 0, perchedSpecies, clickedPerchSpecies, animatePerch = false, perchFade;
+function handoffPerch(pet, next) {
+  const silent = next === 'mono-cat' && !animatePerch;
+  const requested = animatePerch || !!next;
+  const animate = requested && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  animatePerch = false;
+  if (next === perchedSpecies) return;
+  const phase = perchFade?.currentTime ?? (next ? 0 : 1200);
+  perchFade?.cancel();
+  const bounds = pet.getBoundingClientRect();
+  api.perchPet?.(next, requested && { silent, x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height });
+  perchedSpecies = next;
+  perchFade = null;
+  if (!animate) { pet.hidden = !next; return; }
+  const outside = S.settings.side === 'left' ? '-110%' : '110%';
+  const fade = pet.animate([
+    { transform: 'translateX(' + outside + ')', opacity: 0 },
+    { transform: 'translateX(' + outside + ')', opacity: 0, offset: .85 },
+    { transform: 'translateX(' + outside + ')', opacity: 1, offset: .86, easing: 'ease-out' },
+    { transform: 'translateX(0)', opacity: 1 }
+  ], {duration:1200, fill:'both'});
+  perchFade = fade;
+  fade.currentTime = phase;
+  fade.playbackRate = next ? 1 : -1;
+  fade.play();
+  fade.onfinish = () => {
+    if (perchFade !== fade) return;
+    pet.hidden = !next;
+    fade.cancel();
+    perchFade = null;
+  };
+}
 function queuePerch() {
   if (!perchFrame) perchFrame = requestAnimationFrame(() => { perchFrame = 0; placeBookmarkPet(); });
 }
+let dashboardPlacementKey;
 function placeBookmarkPet() {
   const pet = $('#bookmark-pet');
   if (!pet || !S) return;
   const tab = $('.overview-tab');
-  const species = activePetId || petIdFor(S.settings.character);
+  const species = clickedPerchSpecies || activePetId || petIdFor(S.settings.character);
+  if (modalKind === 'board' || modalKind === 'settings' && dashboardPlacementKey !== undefined) {
+    const panel = modalKind === 'board' ? $('#modal .mikkang-overview') : null;
+    const box = panel?.getBoundingClientRect();
+    const target = { dashboard: true, silent: true, x: box?.left || 0, y: box?.top || 0, width: box?.width || 0, height: box?.height || 0 };
+    const key = JSON.stringify([species, petPresent, target]);
+    if (key !== dashboardPlacementKey) api.perchPet?.(petPresent ? species || null : null, target);
+    dashboardPlacementKey = key;
+    perchFade?.cancel(); perchFade = null; animatePerch = false;
+    pet.hidden = true; pet.style.pointerEvents = 'none';
+    return;
+  }
+  const restoreFromDashboard = dashboardPlacementKey !== undefined;
+  dashboardPlacementKey = undefined;
   const show = petPresent && !modalOpen && tab?.getClientRects().length && (species || S.settings.customChar);
   const size = Math.round((S.settings.petSize || 80) * 0.6);
+  if (restoreFromDashboard) {
+    perchedSpecies = show ? species : null;
+    api.perchPet?.(perchedSpecies || null, false);
+    animatePerch = false;
+  }
   $('#stage').classList.toggle('pet-on-bookmarks', !!show);
   $('#stage').style.setProperty('--bookmark-pet-size', size + 'px');
-  pet.hidden = !show;
-  const next = show ? species : null;
-  if (next !== perchedSpecies) { api.perchPet?.(next || null); perchedSpecies = next; }
-  if (!show) { perchOrigin = null; return; }
+  if (!show) {
+    handoffPerch(pet, null);
+    clickedPerchSpecies = null;
+    if (!perchFade) pet.hidden = true;
+    pet.style.pointerEvents = 'none';
+    return;
+  }
+  pet.hidden = false;
+  pet.style.pointerEvents = '';
   pet.dataset.species = species || 'custom';
-  pet.style.backgroundImage = !['basic-memoring','mono-cat','block-dino','pastel-octopus','vintage-teddy'].includes(species) && S.settings.customChar ? 'url(' + JSON.stringify(S.settings.customChar) + ')' : '';
+  pet.style.backgroundImage = !['basic-memoring','mono-cat','block-dino','pastel-octopus','vintage-teddy','coral-otter'].includes(species) && S.settings.customChar ? 'url(' + JSON.stringify(S.settings.customChar) + ')' : '';
   const rect = tab.getBoundingClientRect(), stage = $('#stage').getBoundingClientRect();
   pet.style.left = S.settings.side === 'left' ? '0px' : Math.max(0, stage.width - size) + 'px';
   const perchHeight = size;
@@ -2626,19 +2914,7 @@ function placeBookmarkPet() {
   const topClearance = parseFloat(getComputedStyle(pet).getPropertyValue('--bookmark-top-clearance'));
   pet.style.top = Math.max(topClearance, rect.top - stage.top - perchHeight) + 'px';
   drawWallPet();
-  if (perchOrigin && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const dx = perchOrigin.x - pet.offsetLeft, dy = perchOrigin.y - pet.offsetTop;
-    const lift = Math.min(64, pet.offsetTop);
-    const arcX = Math.abs(dx) < size ? (pet.offsetLeft < W() / 2 ? size : -size) * .65 : 0;
-    const frames = Array.from({ length: 17 }, (_, i) => {
-      const t = i / 16;
-      const x = dx * (1 - t) + arcX * Math.sin(Math.PI * t);
-      const y = Math.max(topClearance - pet.offsetTop, dy * (1 - t) ** 2 - lift * Math.sin(Math.PI * t));
-      return { transform: `translate(${x}px, ${y}px)` };
-    });
-    pet.animate(frames, { duration: 520, easing: 'ease-in-out' });
-  }
-  perchOrigin = null;
+  handoffPerch(pet, species || null);
 }
 function bindGlobal() {
   const perch = h('button', { id: 'bookmark-pet', hidden: true, type: 'button',
@@ -2662,7 +2938,7 @@ function bindGlobal() {
       say(petBriefingText(perchedSpecies), { briefingArt:true, ttl: 8000, menu: false, anchor: { x: p.x-stage.x, y: p.y-stage.y, width: p.width, height: p.height }, actions: [{ label: '전체보기', run: openBoard }] });
     }, 1000);
   };
-  perch.onpointerup = (e) => { if (e.button === 2 && pressTimer) { cancel(); if (!briefed) togglePetBookmarks(); } };
+  perch.onpointerup = (e) => { if (e.button === 2 && pressTimer) { cancel(); if (!briefed) togglePetBookmarks(); } }; // @pet-tip bookmark:perched 책갈피에 앉은 펫을 짧게 우클릭하면 책갈피가 접히고, 오늘 일정을 들으려면 오른쪽 버튼을 길게 눌러
   perch.onpointercancel = perch.onlostpointercapture = cancel;
   window.addEventListener('blur', cancel);
   $('#dock').addEventListener('scroll', () => {queuePerch();positionShelfList();});
@@ -2681,7 +2957,7 @@ function bindGlobal() {
   document.addEventListener('dragenter', (e) => { if (hasFiles(e)) { dragN++; $('#stage').classList.add('filedrag'); } });
   document.addEventListener('dragleave', (e) => { if (hasFiles(e) && --dragN <= 0) { dragN = 0; $('#stage').classList.remove('filedrag'); } });
   document.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
-  const petTarget = '#bookmark-pet, #perch, #peek .pc, .overview-avatar';
+  const petTarget = '#bookmark-pet, #perch, #peek .pc, .overview-avatar'; // @pet-tip bookmark:drop 펫이 책갈피에 앉아 있을 때도 사진이나 선택한 글을 그 위에 놓아
   document.addEventListener('dragover', (e) => {
     if (e.target.closest?.(petTarget) && window.MemoDrop.accepts(e.dataTransfer)) {
       e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
@@ -2736,17 +3012,17 @@ function bindGlobal() {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (modalOpen) { if (viewerKeys) closeViewer(); else if (modalKind === 'board') closeBoard(); else closeSettings(); return; }
+    if (modalOpen) { if (viewerKeys) closeViewer(); else if (modalKind === 'board') closeBoard(); else returnToDashboard(); return; } // @pet-tip settings:escape 설정에서 대시보드로 돌아가려면 Esc를 눌러
     const p = $('.pal:not([hidden])'); if (p) { p.hidden = true; return; }
     if (addingSec) { addingSec = false; renderTabs(); return; }
     if (peek.open) dismissPeek();
-    else if (openId) closeNote();
+    else if (openId) closeNote(); // @pet-tip memo:escape 키보드로 메모를 접으려면 Esc를 눌러
     else if (bubble.open || summoned) closeAll();
   });
-  document.addEventListener('pointerdown', (e) => { if (bubble.menu && !e.target.closest('#bubble, .overview-avatar')) closeBubble(); }, true);
+  document.addEventListener('pointerdown', (e) => { if (bubble.menu && !e.target.closest('#bubble')) closeBubble(); }, true);
   document.addEventListener('selectionchange', () => {
     const toolbar = $('.basic-format'), editor = $('.basic-editor'), selection = document.getSelection();
-    if (toolbar && editor) toolbar.toggleAttribute('data-selection',
+    if (toolbar && editor) toolbar.toggleAttribute('data-selection', // @pet-tip memo:format 기본 테마의 메모에서 서식을 바꾸려면 먼저 글자를 드래그해 선택해
       !!selection?.rangeCount && !selection.isCollapsed && editor.contains(selection.getRangeAt(0).commonAncestorContainer));
   });
   addEventListener('resize', () => { queuePerch(); if (openId) placeNote(byId(openId)); for (const [id, { sheet }] of parkedSheets) placeNote(byId(id), sheet); if (bubble.open) placeBubble(); });
@@ -2766,8 +3042,9 @@ async function boot() {
   S = normalize(loaded && Array.isArray(loaded.notes) ? loaded : seed());
   for (const n of S.notes) if (n.sectionId === undefined) { n.sectionId = guessSection(n); n.secManual = false; } // 섹션이 생기기 전 메모
   keys = await api.keyStatus().catch(() => keys);
+  if (!Number.isInteger(S.settings.petVolume) || S.settings.petVolume < 0 || S.settings.petVolume > 100) S.settings.petVolume = DEFAULTS.petVolume;
   if (![56, 64, 72, 80, 88, 96, 112, 128].includes(S.settings.petSize)) S.settings.petSize = 72;
-  api.applySettings({ overviewCards: visibleOverviewCards(), petGuides: S.settings.petGuides, petSize: S.settings.petSize, launchAtLogin: S.settings.launchAtLogin, modeOverride: S.settings.modeOverride, proPreview: S.settings.proPreview });
+  api.applySettings({ ...memoFeatureSettings(), petGuides: S.settings.petGuides, petSize: S.settings.petSize, petVolume: S.settings.petVolume, launchAtLogin: S.settings.launchAtLogin, modeOverride: S.settings.modeOverride, proPreview: S.settings.proPreview });
   applyNoteFont();
   const today = new Date();
   document.documentElement.classList.toggle('memoring-holiday', today.getMonth() === 11 && [24, 25].includes(today.getDate()));

@@ -103,6 +103,16 @@ export function transitionPoses(fromBounds: BodyBounds, fromPose: SpritePose | u
   return { from: fit(fromBounds, fromPose ?? upright, fromMirror, a), to: fit(toBounds, toPose ?? upright, toMirror, b) };
 }
 
+export function catFrontPose(pose: SpritePose | undefined, floorMargin: number, age: number, side: number, reduced: boolean): SpritePose {
+  const base = pose ?? { tilt: 0, scaleX: 1, scaleY: 1, lift: 0 };
+  // The frontal drawing's head spans about 138 source pixels against 113 in profile.
+  const progress = Math.min(1, Math.max(0, age / 260));
+  const settle = reduced ? 0 : Math.sin(progress * Math.PI) ** 2;
+  const scaleY = base.scaleY * .84;
+  return { ...base, scaleX: base.scaleX * .84, scaleY,
+    tilt: base.tilt + side * .034 * settle, lift: base.lift + floorMargin * (base.scaleY - scaleY) };
+}
+
 export function memoringPose(state: PetState, age: number, size: number, pace: number, grip?: SpritePose['anchor'], cue?: MotionCue): SpritePose {
   const neutral: SpritePose = { tilt: 0, scaleX: 1, scaleY: 1, lift: 0 };
   if (cue?.key === 'land') {
@@ -139,7 +149,7 @@ const durations: Record<PetMotion, number> = {
   fly: Infinity, wallImpact: 145, wallFall: Infinity, petBump: 145,
   land: 170, ouch: 640, recover: 430,
   wake: 740, doze: 1150, curious: 880,
-  jot: 770, stretch: 1050, bow: 960,
+  shellGift: 1000, jot: 770, stretch: 1050, bow: 960,
   stalk: 300, groom: 840, highFive: 2300, highFiveTap: 550, tea: 2500,
   offer: Infinity, receive: 700,
   peek: 640, slip: 430, look: 460, startle: 320, meet: 660,

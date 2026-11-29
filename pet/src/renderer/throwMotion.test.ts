@@ -110,4 +110,15 @@ describe('throwing a pet', () => {
       expect(launchVelocity(v, 300)).toEqual(v);
     }
   });
+
+  it('reports ceiling contact once and keeps the two impact speeds at a corner', () => {
+    const flight = { position: { x: 100, y: 8 }, velocity: { x: 0, y: -800 } };
+    const hit = advanceFlight(flight, .016, 200, 300);
+    expect(hit.wallSpeed).toBe(0);
+    expect(hit.ceilingSpeed).toBeCloseTo(Math.sqrt(800 ** 2 - 2 * 1350 * 8));
+    expect(advanceFlight(hit, .016, 200, 300).ceilingSpeed).toBe(0);
+    const corner = advanceFlight({ position: { x: 195, y: 8 }, velocity: { x: 500, y: -800 } }, .016, 200, 300);
+    expect(corner.ceilingSpeed).toBe(hit.ceilingSpeed);
+    expect(corner.wallSpeed).toBe(500);
+  });
 });

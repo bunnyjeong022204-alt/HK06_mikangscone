@@ -82,7 +82,7 @@
         e.preventDefault();
         const text = e.dataTransfer.getData('text/plain');
         if (!text) return;
-        const range = document.caretRangeFromPoint(e.clientX, e.clientY);
+        const range = document.caretRangeFromPoint(e.clientX, e.clientY); // @pet-tip memo:drag-text 다른 곳에서 선택한 글을 메모 본문의 원하는 위치로 끌어다 놓아
         if (range && el.contains(range.commonAncestorContainer)) {
           const selection = document.getSelection();
           selection.removeAllRanges();
@@ -90,7 +90,7 @@
         }
         document.execCommand('insertText', false, text);
       },
-      onpaste: (e) => {
+      onpaste: (e) => { // @pet-tip memo:paste-image 복사한 사진이나 캡처를 붙이려면 메모 본문에 커서를 두고 붙여넣어
         const images = [...(e.clipboardData?.files ?? [])];
         e.preventDefault();
         if (!onImages(images)) document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));

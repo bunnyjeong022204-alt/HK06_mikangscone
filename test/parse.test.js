@@ -15,6 +15,17 @@ test('메모 검색은 두벌식 오타, 겹받침, 영문 고유명사와 여�
   assert.ok(!match('g', '회의'));
 });
 
+test('섹션 이름은 다섯 글자 안에서 주제어와 완전한 글자를 유지한다', () => {
+  assert.equal(P.shortSectionName('신제품 디자인 기획', '디자인'), '디자인');
+  assert.equal(P.shortSectionName('회의 자료…'), '회의자료');
+  assert.equal(P.shortSectionName('프로젝트일정'), '프로젝트');
+  assert.equal(P.shortSectionName('정리 자료 모음'), '자료');
+  assert.equal(P.shortSectionName('업무 후 점검 메모'), '업무점검');
+  assert.equal(P.shortSectionName('고객인터뷰'), '고객인터뷰');
+  assert.equal(P.shortSectionName('…'), '');
+  assert.equal(P.shortSectionName('👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻'), '👩‍💻👩‍💻👩‍💻👩‍💻👩‍💻');
+});
+
 const at = (y, m, d, h, mi = 0) => new Date(y, m - 1, d, h, mi).getTime();
 
 test('내일 12시까지 회의자료 제출 → 내일 12:00 마감', () => {
@@ -58,4 +69,19 @@ test('한글 시각과 날짜만 적은 오늘 일정을 구분한다', () => {
   assert.equal(P.parseEvents('내일 오전 열한 시 반 운동', NOW)[0].at, at(2026, 11, 26, 11, 30));
   assert.equal(P.parseEvents('오늘 자료 준비', NOW)[0].allDay, true);
   assert.deepEqual(P.parseEvents('네 시간 동안 자료 준비', NOW), []);
+});
+
+test('일정 조회는 날짜 경계와 메모 작성 의도를 구별한다', () => {
+  const lookup = query => P.scheduleQuestion(query, NOW);
+  assert.deepStrictEqual(lookup('다음주 월요일일정있나 확인해줘').date, new Date(2026,10,30));
+  assert.deepStrictEqual(lookup('1월 2일 일정있나?').date, new Date(2027,0,2));
+  assert.deepStrictEqual(lookup('이번 주 월요일 일정은?').date, new Date(2026,10,23));
+  assert.deepStrictEqual(lookup('2028년 2월 29일 일정 보여줘').date, new Date(2028,1,29));
+  assert.ok(lookup('2월 30일 일정 있어?').error);
+  assert.strictEqual(lookup('월요일 회의 자료 확인'), null);
+  assert.strictEqual(lookup('월요일 회의 일정 등록해줘'), null);
+  const recurring = {at:+new Date(2026,10,23,11),repeat:'weekly'};
+  assert.ok(P.occursOn(recurring,new Date(2026,10,30)));
+  assert.ok(!P.occursOn(recurring,new Date(2026,10,24)));
+  assert.ok(!P.occursOn({...recurring,done:true},new Date(2026,10,30)));
 });

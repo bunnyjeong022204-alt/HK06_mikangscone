@@ -147,10 +147,7 @@
     "walkMinMs": 4500,
     "walkMaxMs": 8500,
     "spriteScale": 0.552,
-    "greeting": {
-      "motion": "stretch",
-      "line": "다리 여덟 개, 쭈욱! 같이 기지개 켤까요?"
-    }
+    "doubleClick": "ink"
   },
   "attribution": {
     "author": "진현주 (파스텔 테마)",
@@ -161,20 +158,28 @@
       "sheet": "sprites/jump.png",
       "frameWidth": 192,
       "frameHeight": 192,
-      "frameCount": 4,
-      "fps": 13,
+      "frameCount": 8,
+      "fps": 26,
       "loop": false,
       "mirrorWhen": "left",
       "mouthCenters": [
         [96, 128],
         null,
         null,
+        null,
+        null,
+        null,
+        null,
         null
       ],
       "bodyBounds": [
         [14, 63, 177, 191],
+        [18, 39, 171, 186],
         [22, 31, 173, 181],
+        [26, 30, 173, 175],
         [27, 29, 173, 171],
+        [26, 28, 173, 173],
+        [21, 28, 175, 175],
         [21, 28, 175, 175]
       ]
     },
@@ -182,19 +187,27 @@
       "sheet": "sprites/land.png",
       "frameWidth": 192,
       "frameHeight": 192,
-      "frameCount": 4,
-      "fps": 18,
+      "frameCount": 8,
+      "fps": 36,
       "loop": false,
       "mouthCenters": [
         [97, 132],
+        [94, 130],
         [92, 128],
+        [94, 126],
         [96, 125],
+        [96, 124],
+        [96, 122],
         [96, 122]
       ],
       "bodyBounds": [
         [9, 73, 182, 191],
+        [11, 70, 180, 191],
         [11, 67, 179, 191],
+        [14, 62, 177, 191],
         [15, 58, 176, 191],
+        [17, 54, 174, 191],
+        [17, 51, 173, 191],
         [17, 51, 173, 191]
       ]
     },
@@ -303,21 +316,31 @@
       "sheet": "sprites/recover.png",
       "frameWidth": 192,
       "frameHeight": 192,
-      "frameCount": 5,
-      "fps": 11,
+      "frameCount": 10,
+      "fps": 22,
       "loop": false,
       "mouthCenters": [
         [96, 129],
+        [96, 124],
         [96, 119],
         null,
+        null,
         [94, 133],
+        [94, 133],
+        [94, 134],
+        [94, 136],
         [94, 136]
       ],
       "bodyBounds": [
         [18, 74, 172, 191],
+        [18, 66, 171, 188],
         [17, 59, 170, 185],
+        [20, 49, 172, 184],
         [21, 39, 175, 185],
+        [21, 45, 172, 186],
         [17, 52, 170, 190],
+        [18, 54, 171, 192],
+        [18, 56, 172, 192],
         [18, 56, 172, 192]
       ]
     },

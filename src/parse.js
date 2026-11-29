@@ -160,5 +160,57 @@
     });
   }
 
-  return { searchWords, matchesSearch, DAYMS, WD, pad, startOfDay, addDays, fmtTime, fmtWhen, fmtIn, fmtDate, isoLocal, guessKeyword, summarize, parseLine, parseEvents, localAnalyze, stripBullet };
+  const sectionGraphemes = new Intl.Segmenter('ko', { granularity: 'grapheme' });
+  function shortSectionName(proposal, keyword = '') {
+    const clean = value => value.normalize('NFC').replace(/[.…]+$/u, '').trim();
+    const words = clean(proposal.trim()).split(/[\s·/]+/u).filter(Boolean);
+    const full = words.join('');
+    const chars = value => Array.from(sectionGraphemes.segment(value), part => part.segment);
+    if (chars(full).length <= 5) return full;
+    const hint = clean(keyword.trim());
+    if (hint && full.includes(hint) && chars(hint).length <= 5) return hint;
+    if (/^(?:분류후)?메모없음$/.test(full)) return '메모없음';
+    const topics = words.filter(part => !/^(관련|기타|분류|정리|메모|관리|모음|후|전)$/.test(part));
+    const joined = topics.join('');
+    if (joined && chars(joined).length <= 5) return joined;
+    const topic = topics.find(part => chars(part).length <= 5);
+    if (topic) return topic;
+    const stem = full.replace(/(?:일정|메모|자료|모음|기록|정리)$/u, '');
+    const subject = stem.match(/프로젝트|아이디어|인터뷰|디자인|회의록|보고서|체크리스트|일정표|기획안/);
+    if (subject) return subject[0];
+    return chars(stem || full).slice(0, 5).join('');
+  }
+
+  // Calendar questions use local calendar dates, independent of reminder defaults.
+  function scheduleQuestion(text, now = new Date()) {
+    if (!/(일정|스케줄|스케쥴|약속|회의)/.test(text) ||
+        !/(?:일정|스케줄|스케쥴|약속|회의)(?:이|가|은|는|을|를|들)?\s*(?:있|없|뭐|무엇|확인해|보여|조회|알려|[?？])|(?:무슨|어떤)\s*(?:일정|약속|회의)/.test(text) ||
+        /(?:추가|등록|저장|메모|예약|취소|삭제|알림|알람|기록)\s*(?:해|하|설정|맞춰)|잡아\s*줘/.test(text)) return null;
+    const today = startOfDay(now);
+    const exact = text.match(/(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+    if (exact) {
+      const month = Number(exact[2]), day = Number(exact[3]);
+      const year = Number(exact[1]) || today.getFullYear() + Number(month < today.getMonth()+1 || (month === today.getMonth()+1 && day < today.getDate()));
+      const date = new Date(year, month-1, day);
+      return date.getMonth() === month-1 && date.getDate() === day ? {date} : {error:'달력에 없는 날짜예요. 월과 일을 확인해 주세요.'};
+    }
+    const week = text.match(/(?:(다음|이번|지난)\s*주\s*)?([월화수목금토일])요일/);
+    if (week) {
+      const weekday = WD.indexOf(week[2]);
+      const offset = week[1] ? (weekday+6)%7 - (today.getDay()+6)%7 + ({다음:7,이번:0,지난:-7}[week[1]]) : (weekday-today.getDay()+7)%7;
+      return {date:addDays(today,offset)};
+    }
+    const relative = text.match(/그저께|어제|오늘|내일|모레/);
+    if (relative) return {date:addDays(today, {그저께:-2,어제:-1,오늘:0,내일:1,모레:2}[relative[0]])};
+    return {error:'어느 날의 일정을 확인할까요? “다음 주 월요일 일정 있어?”처럼 날짜를 함께 적어 주세요.'};
+  }
+
+  function occursOn(event, date) {
+    const first = startOfDay(new Date(event.at));
+    if (+date === +first) return true;
+    if (date < first || event.done) return false;
+    return event.repeat === 'daily' || (event.repeat === 'weekly' && first.getDay() === date.getDay());
+  }
+
+  return { scheduleQuestion, occursOn, shortSectionName, searchWords, matchesSearch, DAYMS, WD, pad, startOfDay, addDays, fmtTime, fmtWhen, fmtIn, fmtDate, isoLocal, guessKeyword, summarize, parseLine, parseEvents, localAnalyze, stripBullet };
 });

@@ -127,7 +127,15 @@ export class PetRenderer {
     const right = originX + Math.max(0, ux) + Math.max(0, vx);
     const top = originY + Math.min(0, uy) + Math.min(0, vy);
     const bottom = originY + Math.max(0, uy) + Math.max(0, vy);
-    const x = pose.wall === -1 ? position.x - left : pose.wall === 1 ? position.x + footprint - right : box.x + px + (pose.shiftX ?? 0);
+    let x = box.x + px + (pose.shiftX ?? 0);
+    if (pose.wall) {
+      const body = def.bodyBounds?.[Math.floor(frame.sx / def.frameWidth)] ?? def.bodyBounds?.[0];
+      const x0 = body ? body[0] / frame.sw : 0, x1 = body ? body[2] / frame.sw : 1;
+      const y0 = body ? body[1] / frame.sh : 0, y1 = body ? body[3] / frame.sh : 1;
+      const near = originX + Math.min(ux * x0, ux * x1) + Math.min(vx * y0, vx * y1);
+      const far = originX + Math.max(ux * x0, ux * x1) + Math.max(vx * y0, vx * y1);
+      x = pose.wall < 0 ? position.x - near : position.x + footprint - far;
+    }
     const y = box.y + py - pose.lift;
     return { box, px, py, x, y, bounds: { x: x + left, y: y + top, width: right - left, height: bottom - top } };
   }
