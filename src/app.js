@@ -1983,7 +1983,7 @@ async function openSettings() {
       h('h4', {}, 'AI 연결'),
       keys.builtin ? builtinAI() : [
         keyRow('openai','OpenAI API 키','OpenAI 키 붙여넣기',keys.direct ? '앱을 종료하면 입력한 키가 지워져요.' : '키를 등록하면 메모 정리와 병합에 우선 사용하며 요금은 본인 OpenAI 계정에 청구돼요.'),
-        !keys.direct && keyRow('hosted', 'AI 이용 코드', '발급받은 이용 코드', '메모와 첨부 사진을 운영 서버를 통해 OpenAI로 보내 정리해요. 사용자당 매월 1달러까지 이용할 수 있어요.'),
+        !keys.direct && keyRow('hosted', 'AI 이용 코드', '발급받은 이용 코드', '메모와 첨부 사진을 운영 서버를 통해 OpenAI로 보내 정리해요. 사용자당 매월 0.20달러까지 이용할 수 있어요.'),
         keyRow('anthropic', 'Claude API 키', 'sk-ant-로 시작하는 키 붙여넣기', '메모 정리·사진 속 일정 읽기·부탁하기에 써요. 없으면 기본 규칙으로 정리해요.'),
         h('p', { class: 'note' }, keys.direct ? '직접 테스트에서는 운영 서버의 사용자별 월 한도가 적용되지 않아요.' : '키를 저장하면 연결을 확인해요.')],
       h('h4', {}, '기타'),

@@ -2,7 +2,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { createHash, randomBytes } = require('node:crypto');
 
 // Integer nanodollars. Standard GPT-4.1 mini rates per token.
-const LIMIT = 1_000_000_000;
+const LIMIT = 200_000_000;
 function cost(input, cached, output) {
   return 400 * (input - cached) + 100 * cached + 1600 * output;
 }
