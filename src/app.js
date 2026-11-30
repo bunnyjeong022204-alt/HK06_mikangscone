@@ -231,10 +231,17 @@ const SEC_HINTS = [
   [/생활|일상|집|개인|가족/, /장보기|마트|병원|치과|택배|청소|운동|약속|생일|가족|요리|은행|결제|예약|여행|우유|빨래|약/],
   [/아이디어|생각|영감|메모/, /아이디어|후보|생각|영감|이름|떠오른/],
 ];
+// 할 일이 여러 개 섞인 메모도 맞게 넣도록, 처음 걸리는 섹션이 아니라 단서가 가장 많은 섹션을 고른다.
 function guessSection(n) {
   const text = `${n.keyword} ${n.title} ${n.text}`;
-  for (const [nameRe, textRe] of SEC_HINTS) { if (!textRe.test(text)) continue; const x = S.sections.find((y) => nameRe.test(y.name)); if (x) return x.id; }
-  return '';
+  let best = '', bestScore = 0;
+  for (const [nameRe, textRe] of SEC_HINTS) {
+    const x = S.sections.find((y) => nameRe.test(y.name));
+    if (!x) continue;
+    const score = (text.match(new RegExp(textRe.source, 'g')) || []).length;
+    if (score > bestScore) { best = x.id; bestScore = score; }
+  }
+  return best;
 }
 function addSection(name) {
   name = P.shortSectionName(String(name || '')); if (!name) return null;
@@ -960,9 +967,7 @@ function ddayLabel(at) {
 
 /* ─────────── 사진 · 스티커 ─────────── */
 const MAX_PHOTOS = 6;
-const IMG_EXT = /\.(jpe?g|jfif|pjpeg|pjp|png|apng|gif|webp|bmp|dib|svg|avif|heic|heif|ico|cur|tiff?)$/i;
-const isImageFile = (f) => !!f && ((f.type || '').startsWith('image/') || IMG_EXT.test(f.name || ''));
-const imageFiles = (list) => [...(list || [])].filter(isImageFile);
+const { isImageFile, imageFiles, readFileURL, readPhoto } = window.MemoPhoto;
 const ACCEPT = 'image/*,.heic,.heif,.tif,.tiff,.avif,.bmp,.svg,.ico,.webp,.gif,.jfif,.png,.jpg,.jpeg';
 /** 파일 고르기 버튼: <label> 안에 진짜 파일 입력을 넣어, 스크립트 없이 브라우저가 직접 '파일 열기' 창을 띄운다.
  *  (숨긴 input을 스크립트로 click() 하면 Safari·일부 앱 화면에서 막힌다) */
@@ -972,65 +977,6 @@ function filePicker({ cls = 'btn', label = '', title, multiple = true, onFiles }
   const el = h('label', { class: cls + ' fp', title: title || label || null, role: 'button', tabindex: '0', 'aria-label': label || title || null,
     onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } } }, ...kids, input);
   return el;
-}
-function readFileURL(file) {
-  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('파일을 읽지 못했어요')); r.readAsDataURL(file); });
-}
-const loadImg = (src) => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('decode')); im.src = src; });
-// 브라우저가 바로 못 여는 형식(HEIC·TIFF)은 변환 도구를 필요할 때만 불러온다
-const LIBS = {
-  heic2any: { global: 'heic2any', path: '../node_modules/heic2any/dist/heic2any.min.js', cdn: 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js' },
-  utif: { global: 'UTIF', path: '../node_modules/utif/UTIF.js', cdn: 'https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js' },
-};
-const libP = {};
-function loadLib(name) {
-  const L = LIBS[name];
-  if (window[L.global]) return Promise.resolve(window[L.global]);
-  if (!libP[name]) libP[name] = new Promise((res, rej) => {
-    const sc = document.createElement('script');
-    sc.src = api.libSrc ? api.libSrc(L) : L.path;
-    sc.onload = () => (window[L.global] ? res(window[L.global]) : rej(new Error('변환 도구를 불러오지 못했어요')));
-    sc.onerror = () => { libP[name] = null; rej(new Error('변환 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요')); };
-    document.head.append(sc);
-  });
-  return libP[name];
-}
-const withTimeout = (pr, ms) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('사진을 여는 데 시간이 너무 오래 걸려요')), ms))]);
-async function decodeImage(file) {
-  const kind = (file.type || '') + ' ' + (file.name || '');
-  try { const src = await readFileURL(file); return { img: await loadImg(src), src }; }
-  catch (e) { if (!/heic|heif|tiff?/i.test(kind)) throw e; }
-  if (/heic|heif/i.test(kind)) {
-    if (api.convertHeic) { // 데스크톱 앱: 메인 프로세스에서 변환
-      const out = await api.convertHeic(await file.arrayBuffer());
-      const src = await readFileURL(new Blob([out], { type: 'image/jpeg' }));
-      return { img: await loadImg(src), src };
-    }
-    const heic2any = await loadLib('heic2any').catch(() => { throw new Error('이 브라우저에서는 HEIC 사진을 열 수 없어요. 데스크톱 앱이나 Safari에서 넣어주세요'); });
-    const out = await heic2any({ blob: file, toType: 'image/jpeg', quality: 0.85 });
-    const src = await readFileURL(Array.isArray(out) ? out[0] : out);
-    return { img: await loadImg(src), src };
-  }
-  const UTIF = await loadLib('utif');
-  const buf = await file.arrayBuffer(), ifds = UTIF.decode(buf); UTIF.decodeImage(buf, ifds[0]);
-  const rgba = UTIF.toRGBA8(ifds[0]), c = document.createElement('canvas'); c.width = ifds[0].width; c.height = ifds[0].height;
-  c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer), c.width, c.height), 0, 0);
-  const src = c.toDataURL('image/png');
-  return { img: await loadImg(src), src };
-}
-async function readPhoto(file, max = 1024) {
-  if (!isImageFile(file)) throw new Error('사진 파일이 아니에요');
-  if (file.size > 60 * 1024 * 1024) throw new Error('60MB보다 큰 사진은 넣을 수 없어요');
-  let d;
-  try { d = await withTimeout(decodeImage(file), 30000); }
-  catch (e) { throw new Error(/변환 도구|HEIC|시간/.test(e && e.message) ? e.message : '이 사진은 열 수 없어요 (파일이 손상됐거나 이 컴퓨터가 지원하지 않는 형식)'); }
-  const { img, src } = d;
-  // 작은 PNG·GIF·WebP·SVG는 원본 그대로 둔다 (투명 배경, 움직이는 GIF 유지)
-  if (/^data:image\/(png|gif|webp|svg\+xml)/.test(src) && src.length < 700000 && Math.max(img.width, img.height) <= 1600) return src;
-  const k = Math.min(1, max / Math.max(img.width || max, img.height || max)), c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round((img.width || max) * k)); c.height = Math.max(1, Math.round((img.height || max) * k));
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL('image/jpeg', 0.82);
 }
 async function addPhotos(n, files, dropRange) {
   const editor = openId === n.id ? activeNoteEditor : parkedSheets.get(n.id)?.editor;
@@ -1350,6 +1296,24 @@ function tick() {
   deliverWeeklyLetter(now);
   void announcePetSchedule(now);
   if (dirty) { save(); renderTabs(); refreshAgenda(); }
+}
+/* 처음 실행: 펫이 사용법을 한 번 말해 준다. */
+function welcomeFirstRun() {
+  const speaker = activePetId || petIdFor(S.settings.character) || S.settings.character;
+  const desktopPet = !!api.petScheduleSpeech && petPresent;
+  const line = voiceLine('welcome', { desktopPet },
+    desktopPet ? '반가워요! 저를 우클릭하면 메모 책갈피가 열려요. 오른쪽 버튼을 1초 누르고 있으면 오늘 일정을 알려드려요!'
+      : '반가워요! 화면 오른쪽 책갈피를 누르면 메모가 열려요. + 버튼으로 새 메모를 써 보세요!', speaker);
+  // 펫 창이 막 뜨는 중이면 말풍선을 못 띄우니 몇 번 다시 시도한다.
+  const speak = async (attempt = 0) => {
+    if (desktopPet && !perchedSpecies) {
+      if (await api.petScheduleSpeech(line, C.CHARS[speaker]?.petId || speaker).catch(() => false)) return;
+      if (attempt < 5) { setTimeout(() => speak(attempt + 1), 2000); return; }
+    }
+    say(line, { ttl: 10000 });
+  };
+  setTimeout(() => speak(), 1500);
+  nextPetBriefAt = Math.max(nextPetBriefAt, Date.now() + 60_000);   // 아침 브리핑과 겹치지 않게
 }
 let nextPetBriefAt = 0;
 let petBriefPending = false;
@@ -1949,7 +1913,9 @@ async function openSettings() {
     const saveKey = async () => {
       const v = inp.value.trim();
       if (!v) { keyMsg[name] = { t: '값을 입력한 뒤 저장을 눌러주세요.', ok: false }; render(); return; }
-      keys = await api.setKey(name, v); await testKey(name);
+      keys = await api.setKey(name, v);
+      if (keys.error) { keyMsg[name] = { t: keys.error, ok: false }; render(); return; }
+      await testKey(name);
     };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveKey(); });
     const msg = keyMsg[name];
@@ -2697,8 +2663,9 @@ function renderBoard() {
   const groups = h('div', { id: 'overview-groups' });
   const quick = h('input', { type: 'text', placeholder: '메모 쓰기', 'aria-label': '빠른 메모', required: true });
   const quickSection = h('select', { class: 'overview-quick-section', 'aria-label': '빠른 메모 섹션' },
-    h('option', { value: '' }, '분류 없음'),
-    S.sections.map((section) => h('option', { value: section.id, selected: section.id === openSec }, section.name)));
+    // 기본은 자동 분류: 메모를 정리할 때 내용에 맞는 섹션으로 넣는다.
+    h('option', { value: '' }, '자동 분류'),
+    S.sections.map((section) => h('option', { value: section.id }, section.name)));
   if (S.overviewDraft) {
     quick.value = S.overviewDraft.text || '';
     quickSection.value = secById(S.overviewDraft.section) ? S.overviewDraft.section : '';
@@ -2828,21 +2795,8 @@ function applySide() {
   if (bubble.open) placeBubble();
 }
 function seed() {
-  const mk = (theme, sectionId, text, x = {}) => {
-    const a = P.localAnalyze(text, x.title || '');
-    const n = { id: uid(), theme, sectionId, secManual: true, title: x.title || '', text, keyword: x.keyword || a.keyword, kwManual: false, summary: a.summary, events: [], photos: [], stickers: x.stickers || [], aiSource: 'local', createdAt: Date.now() - (x.age || 0), viewedAt: Date.now() - (x.age || 0), orgHash: '' };
-    for (const ev of a.events) addEvent(n, ev);
-    n.orgHash = noteHash(n);
-    return n;
-  };
-  return { v: 3, nextTheme: 4, lastBrief: '', sections: DEFAULT_SECTIONS(), notes: [
-    mk('cherry', 's-work', '내일 12시까지 회의자료 제출\n- 지난주 회의록 정리\n- 디자인 시안 2개 첨부', { age: 1000 }),
-    mk('butter', 's-work', '다음주 월요일 오전 10시 중간 발표\n발표 10분, 질문 5분', { age: 3000, stickers: [{ id: uid(), type: 'tape', x: 300, y: 34, s: 0.8, rot: 8 }] }),
-    mk('blue', 's-work', '주간 보고 쓰기\n- 이번 주 한 일\n- 다음 주 계획', { age: 5000, keyword: '주간 보고' }),
-    mk('olive', 's-life', '우유, 달걀, 두부, 대파\n내일 저녁 7시 마트 들르기', { age: 2000 }),
-    mk('notebook', 's-life', '금요일 오후 4시 치과 정기검진', { age: 6000 }),
-    mk('pink', 's-idea', '앱 이름 후보\n귤메모 / 책갈피 / 모아둠\n다음 회의 때 투표하기', { age: 4000, keyword: '이름 후보', title: '아이디어' }),
-  ] };
+  // 처음 설치하면 빈 책갈피로 시작한다 (예시 메모 없음).
+  return { v: 3, nextTheme: 4, lastBrief: '', sections: DEFAULT_SECTIONS(), notes: [] };
 }
 function normalize(s) {
   if (!Array.isArray(s.trash)) s.trash = [];
@@ -3180,7 +3134,8 @@ async function boot() {
   });
   const notice = loaded?._recoveryNotice;
   if (loaded) delete loaded._recoveryNotice;
-  S = normalize(loaded && Array.isArray(loaded.notes) ? loaded : seed());
+  const firstRun = !(loaded && Array.isArray(loaded.notes));
+  S = normalize(firstRun ? seed() : loaded);
   for (const n of S.notes) if (n.sectionId === undefined) { n.sectionId = guessSection(n); n.secManual = false; } // 섹션이 생기기 전 메모
   keys = await api.keyStatus().catch(() => keys);
   if (!Number.isInteger(S.settings.petVolume) || S.settings.petVolume < 0 || S.settings.petVolume > 100) S.settings.petVolume = DEFAULTS.petVolume;
@@ -3200,6 +3155,7 @@ async function boot() {
     if (state?.present && species && activePetId !== species) await refreshPetControls('show', species);
   }
   save();
+  if (firstRun) welcomeFirstRun();
   tick(); setInterval(tick, 5000);
   // 디버그/스크린샷용 훅
   window.__mk = { selectCharacter, paperOf, S: () => S, openNote, newNote, toggleDock, openPeek, openSettings, toggleAgenda, say, closeAll, askAssistant, setMood, applyMode, openBoard, closeBoard, toggleSection, toggleMenu, setCtx: (c) => { ctx = c; applyMode(); } };

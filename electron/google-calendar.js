@@ -71,13 +71,17 @@ async function calendar(action) {
   busy = true;
   try {
     if (action === 'disconnect') {
-      if (connected()) {
+      if (!connected()) return {ok:true,connected:false};
+      // Google 쪽 권한 철회가 실패해도(오프라인 등) 이 컴퓨터의 토큰은 지운다.
+      let revoked = false;
+      try {
         const token = safeStorage.decryptString(fs.readFileSync(tokenPath()));
         const r = await fetch('https://oauth2.googleapis.com/revoke',{method:'POST',body:new URLSearchParams({token}),signal:AbortSignal.timeout(10000)});
-        if (!r.ok && r.status !== 400) throw Error('연결 해제를 완료하지 못했어요. 다시 시도해 주세요.');
-        fs.unlinkSync(tokenPath());
-      }
-      return {ok:true,connected:false};
+        revoked = r.ok || r.status === 400;   // 400: 이미 만료·철회된 토큰
+      } catch {}
+      fs.rmSync(tokenPath(),{force:true});
+      return revoked ? {ok:true,connected:false} : {ok:true,connected:false,
+        error:'이 컴퓨터에서는 연결을 지웠어요. Google 계정의 앱 권한은 myaccount.google.com/permissions 에서 직접 해제해 주세요.'};
     }
     let grant;
     if (action === 'connect') {
