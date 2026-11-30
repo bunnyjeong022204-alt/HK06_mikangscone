@@ -78,6 +78,13 @@ function createOverlay() {
     if (!quitting) app.quit();
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  // 오버레이 화면이 다른 페이지로 바뀌지 않게 한다 (링크를 끌어다 놓거나 눌렀을 때 등).
+  // 웹 주소면 기본 브라우저에서 대신 연다.
+  win.webContents.on('will-navigate', (event, url) => {
+    event.preventDefault();
+    if (/^https?:/.test(url)) shell.openExternal(url);
+  });
+  win.webContents.on('will-redirect', (event) => event.preventDefault());
 }
 
 function setInteractive(on) {
