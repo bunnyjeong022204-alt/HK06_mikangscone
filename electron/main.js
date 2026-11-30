@@ -192,11 +192,29 @@ function registerShortcuts() {
 /* ───────── IPC ───────── */
 // 오버레이 창의 원래 화면(src/index.html)에서 온 요청만 받는다.
 // 같은 창이라도 다른 페이지로 바뀌었거나 iframe에서 보낸 요청은 거절한다.
-const OVERLAY_URL = require('node:url').pathToFileURL(path.join(__dirname, '..', 'src', 'index.html')).href;
+const { pathToFileURL, fileURLToPath } = require('node:url');
+const packageRoot = path.resolve(__dirname, '..');
+const overlayPath = path.join(packageRoot, 'src', 'index.html');
+const overlayURLs = new Set([pathToFileURL(overlayPath).href]);
+function isOverlayPage(url) {
+  const page = url.split(/[?#]/)[0];
+  if (overlayURLs.has(page)) return true;
+  if (!IS_WIN || !app.isPackaged || !page.startsWith('file:///')) return false;
+  try {
+    const file = fileURLToPath(page);
+    const root = path.dirname(path.dirname(file));
+    if (path.relative(root, file) !== path.join('src', 'index.html')) return false;
+    // A portable build may load the same app.asar through a Windows 8.3 path.
+    const nativePath = require('original-fs').realpathSync.native;
+    if (nativePath(root) !== nativePath(packageRoot)) return false;
+    overlayURLs.add(page);
+    return true;
+  } catch { return false; }
+}
 function fromOverlay(event) {
   const frame = event.senderFrame;
   return !!win && !win.isDestroyed() && event.sender === win.webContents &&
-    !!frame && frame === win.webContents.mainFrame && frame.url.split(/[?#]/)[0] === OVERLAY_URL;
+    !!frame && frame === win.webContents.mainFrame && isOverlayPage(frame.url);
 }
 // handle/on 대신 쓰면 출처 확인을 빠뜨릴 수 없다. 거절한 요청에는 rejected 값을 돌려준다.
 const overlayHandle = (channel, fn, rejected = { ok: false }) =>
