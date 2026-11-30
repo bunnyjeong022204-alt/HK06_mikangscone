@@ -63,7 +63,26 @@ const themePack = () => (window.MemoThemes ? window.MemoThemes.get(S && S.settin
 const voiceFor = (id = S.settings.character) => (C.CHARS[id] || Object.values(C.CHARS).find((c) => c.petId === id))?.voice;
 const voiceLine = (key, values, fallback, id) => voiceFor(id)?.[key]?.(values) ?? fallback;
 let activePetId;
+function autoPaperEnabled(note) {
+  return note.matchPaper ?? !(note.paperColor || note.paperShape);
+}
+const paperKinds = [{kind:"schedule", words:/회의|미팅|약속|예약|마감|일정|발표|면접|진료/, bg:"#eaf3ff", tab:"#aeccef", ink:"#304861", radius:"5px 15px 5px 5px"},
+  {kind:"list", words:/장보기|장볼|준비물|체크리스트|할\s*일|살\s*것|구매|쇼핑|(?:^|\n)\s*(?:[-•]|\[[ xX]?\])\s+/m, bg:"#e7f5eb", tab:"#afd6bc", ink:"#304e3a", radius:"4px"},
+  {kind:"idea", words:/아이디어|떠오른|브레인스토밍|구상|기획안|영감/, bg:"#f2ebfc", tab:"#d0b6e9", ink:"#503d64", radius:"18px 18px 5px 18px"},
+  {kind:"diary", words:/일기|감사|기분|소감|고마|오늘의 기록|편지/, bg:"#fff0ee", tab:"#ecb9b3", ink:"#61413e", radius:"20px"}];
+function suggestedPaper(note, dark) {
+  if (!note || !autoPaperEnabled(note)) return null;
+  const title = String(note.title || '').trim();
+  const body = String(note.text || '').slice(0, 3000);
+  const kind = paperKinds.find(k => k.words.test(title)) || paperKinds.find(k => k.words.test(body)) ||
+    (note.events?.length ? paperKinds[0] : null);
+  if (!kind) return null;
+  const color = dark ? {bg:kind.ink, tab:kind.ink, ink:kind.bg} : {};
+  return {...kind,...color,id:'auto-'+kind.kind,shape:'auto-'+kind.kind,tape:kind.tab};
+}
 function paperOf(n) {
+  const suggested = suggestedPaper(n, themePack()?.id === 'mono-sketch-dark');
+  if (suggested) return suggested;
   const tp = themePack(), cs = tp && tp.noteColors;
   if (!n || !cs || !cs.length) return null;
   const seed = [...String(n.id)].reduce((a, ch) => a * 31 + ch.charCodeAt(0) >>> 0, 7);
@@ -77,6 +96,7 @@ function selectCharacter(id) {
   const theme = (current?.id !== 'default' && current?.character === id && current)
     || themes.find((item) => item.id !== 'default' && item.character === id)
     || window.MemoThemes.get('default');
+  clickedPerchSpecies = null;
   S.settings.character = id;
   S.settings.themePack = theme.id;
   document.documentElement.dataset.themePack = theme.id;
@@ -255,8 +275,37 @@ function applyMode() {
 /* ─────────── 클릭 통과 판정 ─────────── */
 const HIT = '.shelf-list,.shelf-more,#bookmark-pet,.tab,.subs,.sheet.open,.bubble,.peek.open,.toast,.modal';
 function setInter(on) { if (on !== interactive) { interactive = on; api.setInteractive(on); } }
+let memoPointer = null;
+let memoNativeDrag = false;
+let memoRegionFrame = 0, lastMemoRegion = '';
+function syncMemoRegion() {
+  if (info.platform !== 'win32' || info.demo || !api.setMemoRegion) return;
+  const rects = [];
+  if (openId && !modalOpen) {
+    for (const el of document.querySelectorAll(HIT + ',.sheet.open .clip,.sheet.open .backing,.sheet.open .bar,.sheet.open .card,.sheet.open .pal:not([hidden]),.sheet.open .memo-tape,.sheet.open .memo-tape-end,.sheet.open .orn')) {
+      if (!el.checkVisibility({visibilityProperty:true})) continue;
+      const r = el.getBoundingClientRect();
+      // The pastel paper stack paints its second sheet as an offset shadow.
+      if (el.matches('.sheet[data-paper="layered"] > .card') && document.documentElement.dataset.themePack === 'pastel') {
+        rects.push([Math.floor(r.left - 13), Math.floor(r.top + 11), Math.ceil(r.right - 11), Math.ceil(r.bottom + 13)]);
+      }
+      if (r.width && r.height) rects.push([Math.floor(r.left),Math.floor(r.top),Math.ceil(r.right),Math.ceil(r.bottom)]);
+    }
+    if (!memoRegionFrame) memoRegionFrame = requestAnimationFrame(() => {
+      memoRegionFrame = 0;
+      syncMemoRegion();
+    });
+  }
+  const signature = rects.length ? JSON.stringify(rects) : '';
+  if (signature !== lastMemoRegion) {
+    lastMemoRegion = signature;
+    api.setMemoRegion(rects);
+    if (!rects.length) api.setInteractive(interactive);
+  }
+}
 function updateHit() {
-  if ((modalOpen && modalKind !== 'board') || dragging) { setInter(true); return; }
+  if (!memoRegionFrame || !openId || modalOpen) syncMemoRegion();
+  if ((modalOpen && modalKind !== 'board') || dragging || memoPointer !== null || memoNativeDrag) { setInter(true); return; }
   if (cursor.x < 0) { setInter(false); return; }
   const el = document.elementFromPoint(cursor.x, cursor.y);
   if (modalKind === 'board' && el?.closest('.mikkang-overview')) { setInter(true); return; }
@@ -327,7 +376,7 @@ function renderTabs() {
       const wrap = h('div', { class: 'subs', role: 'group', 'aria-label': `${x.name} 메모` });
       list.slice(0,2).forEach((n) => {
         const t = TH(n.theme);
-        const tabPaper = themePack()?.id.startsWith('mono-sketch') ? secColor(secOf(n)) : paperOf(n) || t.tab;
+        const tabPaper = !paperOf(n)?.kind && themePack()?.id.startsWith('mono-sketch') ? secColor(secOf(n)) : paperOf(n) || t.tab;
         const st = h('button', { class: 'tab sub' + ((openId === n.id || parkedSheets.has(n.id)) ? ' open' : '') + (n.ring ? ' ring' : ''), type: 'button', 'data-id': n.id, title: memoTitle(n), style: `--tc:${tabPaper.tab || tabPaper.bg};--ti:${tabPaper.ink || t.tab.ink}`, onclick: () => toggleNote(n.id) },
           h('span', { class: 'k' }, displayTitle(n)));
         bindMemoTab(st, n);
@@ -670,8 +719,14 @@ function renderCard(n) {
   sheet.classList.toggle('basic-note', basic);
   sheet.classList.toggle('basic-details', basic && basicDetails);
   const pp = paperOf(n), tp = themePack();
-  sheet.dataset.paper = pp ? pp.shape : '';
-  for (const [k, v] of [['--pc', pp && pp.bg], ['--pi', pp && pp.ink], ['--pt', pp && pp.tape]]) { if (v) sheet.style.setProperty(k, v); else sheet.style.removeProperty(k); }
+  function paintPaper(pp) {
+    sheet.dataset.paper = pp ? pp.shape : '';
+    for (const [k, v] of [['--pc', pp && pp.bg], ['--pi', pp && pp.ink], ['--pt', pp && pp.tape]]) { if (v) sheet.style.setProperty(k, v); else sheet.style.removeProperty(k); }
+    sheet.toggleAttribute('data-matched-paper', !!pp?.kind);
+    if (pp?.radius) sheet.style.setProperty('--matched-radius',pp.radius);
+    else sheet.style.removeProperty('--matched-radius');
+  }
+  paintPaper(pp);
   const card = h('div', { class: 'card', 'data-id': n.id, style: `--pad:${t.pad};--hl:${t.hl};--rule:${t.rule};--br:${t.br}deg` });
   const bk = t.back;
   card.append(h('div', { class: 'backing', style: bk.t === 'g'
@@ -690,7 +745,7 @@ function renderCard(n) {
   const titleInput = h('input', {
     class: basic ? 'basic-note-caption' : 'kw', type: 'text', maxlength: '40',
     placeholder: '제목', 'aria-label': '메모 제목', value: memoTitle(n),
-    oninput: (e) => { n.updatedAt = Date.now(); n.title = e.target.value; n.keyword = ''; n.kwManual = true; setTabText(n); save(); },
+    oninput: (e) => { n.updatedAt = Date.now(); n.title = e.target.value; n.keyword = ''; n.kwManual = true; setTabText(n); paintPaper(paperOf(n)); save(); },
   });
   const onBlur = () => {
     if (!memoTitle(n).trim() && n.text.trim()) {
@@ -707,16 +762,31 @@ function renderCard(n) {
     void addPhotos(n, images);
     return true;
   };
-  const editor = window.BasicNote.editor(n, h, { onChange: () => { n.updatedAt=Date.now(); save(); }, onBlur, onImages, onView: (i) => openViewer(n, i) });
+  const editor = window.BasicNote.editor(n, h, { onChange: () => { n.updatedAt=Date.now(); paintPaper(paperOf(n)); save(); }, onBlur, onImages, onView: (i) => openViewer(n, i) });
   activeNoteEditor = editor;
   const body = editor.el;
+  const fontSizes = [12, 14, 15, 16, 18, 20, 24, 28, 32];
+  const applySize = () => {
+    if (fontSizes.includes(n.bodyFontSize)) body.style.fontSize = n.bodyFontSize + 'px';
+    else body.style.removeProperty('font-size');
+  };
+  applySize();
+  const sizePicker = h('select', { class:'memo-size secsel', 'aria-label':'본문 글씨 크기', title:'본문 글씨 크기',
+    'data-format':basic, onchange:e=>{
+      if (e.target.value) n.bodyFontSize = Number(e.target.value);
+      else delete n.bodyFontSize;
+      applySize(); save();
+    } }, h('option', {value:''}, '기본 크기'), fontSizes.map(size =>
+      h('option', {value:size, selected:n.bodyFontSize === size}, size + 'px')));
+  if (basic) editor.toolbar.append(sizePicker);
   const paperShape = pp && tp.paperShapes?.length > 1 && h('select', { class: 'paper-shape secsel', title: '메모지 모양', 'aria-label': '메모지 모양',
     onchange: (event) => {
       n.paperShape = event.target.value;
-      sheet.dataset.paper = n.paperShape;
+      n.matchPaper = false;
+      renderCard(n); renderTabs();
       save();
     } }, tp.paperShapes.map((shape) => h('option', { value: shape, selected: shape === pp.shape }, tp.paperLabels?.[shape] ?? shape)));
-  const content = h('div', { class: 'content' }, basic ? null : titleInput, h('div', { class: 'ttlrow' }, sectionPicker(n), basic ? null : paperShape));
+  const content = h('div', { class: 'content' }, basic ? null : titleInput, h('div', { class: 'ttlrow' }, sectionPicker(n), basic ? null : sizePicker, basic ? null : paperShape, h('label', {class:'match-paper'}, h('input', {type:'checkbox', checked:autoPaperEnabled(n), onchange:e=>{ n.matchPaper=e.target.checked; save(); renderCard(n); renderTabs(); }}), '내용에 맞추기')));
   const writing = h('div', { class: 'note-writing' }, body);
   content.append(writing);
   content.append(h('div', { class: 'chips', id: 'chips' }));
@@ -763,10 +833,10 @@ function renderCard(n) {
       titleInput, menu,
       h('button', { class: 'basic-icon', type: 'button', 'aria-label': '메모 닫기', title: '메모 닫기', onclick: closeNote, html: ico('x', 16) })));
     editor.toolbar.append(filePicker({ cls: 'basic-photo', title: '사진 첨부', label: '사진 첨부', onFiles: onImages }, iel('image', 16)));
-    if (pp && tp.noteColors.length > 1) editor.toolbar.append(h('span', { class: 'paper-colors', role: 'group', 'aria-label': '메모지 색' },
+    if (pp && tp?.noteColors?.length > 1) editor.toolbar.append(h('span', { class: 'paper-colors', role: 'group', 'aria-label': '메모지 색' },
       tp.noteColors.map((c) => h('button', { type: 'button', 'aria-label': `${c.name} 메모지`, title: c.name, 'aria-pressed': String(c.id === pp.id), style: `--sw:${c.bg}`,
         onmousedown: (e) => e.preventDefault(),
-        onclick: () => { n.paperColor = c.id; save(); renderCard(n); renderTabs(); } }))));
+        onclick: () => { n.paperColor = c.id; n.matchPaper = false; save(); renderCard(n); renderTabs(); } }))));
     if (paperShape) editor.toolbar.append(paperShape);
     card.append(editor.toolbar);
   } else if (albumButton) {
@@ -824,7 +894,7 @@ function renderCard(n) {
     if (delta) { event.preventDefault(); sizeTo(card.offsetWidth + delta[0], card.offsetHeight + delta[1]); }
   };
   card.append(resize);
-  sheet.replaceChildren(card, bar);
+  sheet.replaceChildren(card, bar, h('span', {class:'memo-tape', 'aria-hidden':'true'}), h('span', {class:'memo-tape-end', 'aria-hidden':'true'}));
   placeNote(n);
   renderStickers(n); renderChips(n);
 }
@@ -1733,7 +1803,48 @@ async function openSettings() {
       } finally {button.disabled=false;}
     }},state.connected?'연결 해제':'앨범 연결');
     link.hidden=token.hidden=state.connected;
-    notionPanel.append(h('h4',{},'노션 앨범'),link,token,button,label);
+    const meeting = h('textarea',{rows:4,'aria-label':'회의록 원문 또는 노션 페이지 링크',placeholder:'회의록을 붙여 넣거나 연결한 노션 페이지 링크를 입력하세요.'});
+    const feedback = h('p',{class:'note',role:'status'});
+    const split = h('button',{class:'btn',type:'button',onclick:async()=>{
+      if (split.disabled) return;
+      split.disabled = true;
+      meeting.readOnly = true;
+      try {
+        let text = meeting.value.trim(), source = '';
+        if (/^https?:\/\/\S+$/.test(text)) {
+          const page = await api.notion('readMeeting',{link:text});
+          if (!page.ok) throw Error(page.error);
+          text = page.text.trim();
+          source = page.source;
+        }
+        if (!text || text.length > 24000) throw Error('1~24,000자의 회의록 본문을 입력해 주세요.');
+        feedback.textContent = '회의 안건을 정리하고 있어요…';
+        const response = await api.organize({kind:'meeting',text,title:'',sections:[],images:[]});
+        if (!response.ok) throw Error(response.error || 'AI 연결을 확인해 주세요.');
+        const {section,notes} = response.result;
+        if (typeof section !== 'string' || !section.trim() || !Array.isArray(notes) || !notes.length || notes.length > 8 ||
+          !notes.every(note => typeof note?.title === 'string' && note.title.trim() && typeof note.body === 'string' && note.body.trim())) {
+          throw Error('회의록 정리 결과를 읽지 못했어요. 다시 시도해 주세요.');
+        }
+        const destination = addSection(section) || addSection('회의록');
+        const cards = notes.map(({title,body}) => {
+          const note = blankNote(destination.id);
+          note.title = title.trim();
+          note.text = body.trim() + (source ? '\n\n원문 ' + source : '');
+          note.orgHash = noteHash(note);
+          return note;
+        });
+        S.notes.unshift(...cards);
+        save();
+        meeting.value = '';
+        feedback.textContent = destination.name + ' 섹션에 메모 ' + cards.length + '장을 저장했어요.';
+        openSec = destination.id;
+        renderTabs();
+      } catch (error) { feedback.textContent = error.message; }
+      finally { split.disabled = false; meeting.readOnly = false; }
+    }},'AI로 나누어 섹션에 저장');
+    notionPanel.append(h('h4',{},'노션 앨범'),link,token,button,label,
+      h('h4',{},'회의록 가져오기'),meeting,split,feedback);
   }
   let calendarState = await api.calendar?.('status');
   let calendarBusy = false;
@@ -2710,6 +2821,7 @@ function renderBoard() {
 
 /* ─────────── 시작 ─────────── */
 function applySide() {
+  api.applySettings({ bookmarkSide: S.settings.side });
   queuePerch();
   const left = S.settings.side === 'left';
   $('#stage').classList.toggle('side-left', left); $('#stage').classList.toggle('side-right', !left);
@@ -2781,7 +2893,6 @@ const wallPetFaces = {
   'pastel-octopus': [[136,301,26,19],[309,254,28,18]],
   'vintage-teddy': [[139,293,25,31],[290,259,25,31]],
   'basic-memoring': [[143,238,28,32],[288,206,28,31]],
-  'coral-otter': [],
   'block-dino': []
 };
 const wallPetImages = new Map();
@@ -2874,7 +2985,7 @@ function placeBookmarkPet() {
   const pet = $('#bookmark-pet');
   if (!pet || !S) return;
   const tab = $('.overview-tab');
-  const species = clickedPerchSpecies || activePetId || petIdFor(S.settings.character);
+  const species = clickedPerchSpecies || petIdFor(S.settings.character) || activePetId;
   if (modalKind === 'board' || modalKind === 'settings' && dashboardPlacementKey !== undefined) {
     const panel = modalKind === 'board' ? $('#modal .mikkang-overview') : null;
     const box = panel?.getBoundingClientRect();
@@ -2945,6 +3056,35 @@ function bindGlobal() {
   $('#dock').addEventListener('scroll', () => {queuePerch();positionShelfList();});
   addEventListener('resize',positionShelfList);
 
+  // Keep the overlay interactive throughout selections and native image/text drags.
+  window.addEventListener('pointerdown', e => {
+    if (e.isPrimary && e.target.closest?.('.sheet.open')) {
+      memoPointer = e.pointerId;
+      setInter(true);
+    }
+  }, true);
+  const endMemoPointer = e => {
+    if (memoPointer !== e.pointerId) return;
+    memoPointer = null;
+    cursor = { ...cursor, x: e.clientX, y: e.clientY };
+    updateHit();
+  };
+  window.addEventListener('pointerup', endMemoPointer, true);
+  window.addEventListener('pointercancel', endMemoPointer, true);
+  window.addEventListener('dragstart', e => {
+    if (!e.target.closest?.('.sheet.open')) return;
+    memoNativeDrag = true;
+    setInter(true);
+    queueMicrotask(() => { if (e.defaultPrevented) { memoNativeDrag = false; updateHit(); } });
+  }, true);
+  const resetMemoGesture = () => {
+    if (memoPointer === null && !memoNativeDrag) return;
+    memoPointer = null;
+    memoNativeDrag = false;
+    updateHit();
+  };
+  window.addEventListener('dragend', resetMemoGesture, true);
+  window.addEventListener('blur', resetMemoGesture);
   api.onCursor((c) => { cursor = c; if (!c.on) cursor.x = -1; drawWallPet(); updateHit(); handleEdge(c); });
   document.addEventListener('mousemove', (e) => { cursor = { ...cursor, x: e.clientX, y: e.clientY }; drawWallPet(); updateHit(); });
   api.onForeground((f) => {

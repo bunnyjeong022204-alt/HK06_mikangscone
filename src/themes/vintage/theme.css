@@ -63,7 +63,7 @@
   box-shadow: 3px 6px 15px #3d2d1f55;
 }
 :root[data-theme-pack="vintage"] .sheet[data-paper="craft"] .card :is(.paper, .backing, .clip, .orn) { display: none; }
-:root[data-theme-pack="vintage"] .sheet[data-paper="craft"]::before {
+:root[data-theme-pack="vintage"] .sheet[data-paper="craft"] > .memo-tape {
   content: '';
   position: absolute;
   z-index: 5;

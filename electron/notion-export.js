@@ -33,7 +33,36 @@ function session(provider = fetch) {
         await call(token,'pages/'+id);
         album={id,token}; return {ok:true,connected:true};
       }
-      if (!album || action !== 'export') throw Error('설정에서 노션 앨범을 먼저 연결하세요.');
+      if (!album) throw Error('설정에서 노션 앨범을 먼저 연결하세요.');
+      if (action === 'readMeeting') {
+        const id = pageId(data.link);
+        const lines = [];
+        let characters = 0, requests = 0;
+        async function readChildren(parent) {
+          let cursor = '';
+          do {
+            if (++requests > 64) throw Error('페이지가 너무 커요. 회의록 부분을 복사해서 붙여 넣어 주세요.');
+            const query = cursor ? '?start_cursor=' + encodeURIComponent(cursor) : '';
+            const page = await call(album.token, 'blocks/' + parent + '/children' + query);
+            for (const block of page.results) {
+              if (['child_page','child_database'].includes(block.type)) continue;
+              const value = block[block.type];
+              const cells = value?.cells?.map(cell => cell.map(part => part.plain_text).join(''));
+              const text = cells?.join(' | ') || value?.rich_text?.map(part => part.plain_text).join('');
+              if (text) {
+                characters += text.length + 1;
+                if (characters > 24000) throw Error('회의록을 24,000자 이내로 나누어 주세요.');
+                lines.push(text);
+              }
+              if (block.has_children) await readChildren(block.id);
+            }
+            cursor = page.has_more && page.next_cursor;
+          } while (cursor);
+        }
+        await readChildren(id);
+        return {ok:true,text:lines.join('\n'),source:'https://www.notion.so/' + id.replace(/-/g,'')};
+      }
+      if (action !== 'export') throw Error('지원하지 않는 노션 요청이에요.');
       const text = [data.section, data.text].filter(Boolean).join('\n\n');
       const parts = text.match(/[\s\S]{1,1000}/gu) || [];
       const photos = data.photos || [];

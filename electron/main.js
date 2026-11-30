@@ -90,9 +90,10 @@ function startCursorFeed() {
     if (!win || !display) return;
     const p = screen.getCursorScreenPoint();
     const target = screen.getDisplayNearestPoint(p);
-    const wa = target.workArea;
+    const bounds = win.getContentBounds();
+    const zoom = win.webContents.getZoomFactor();
     const edge = displayEdge(p, target);
-    const msg = { x: p.x - wa.x, y: p.y - wa.y, edge, on: display.id === target.id, displayId: target.id };
+    const msg = { x: (p.x - bounds.x) / zoom, y: (p.y - bounds.y) / zoom, edge, on: display.id === target.id, displayId: target.id };
     const sig = `${msg.x},${msg.y},${edge},${target.id},${msg.on}`;
     if (sig !== lastCursor) { lastCursor = sig; send('cursor', msg); }
   }, 40);
@@ -185,7 +186,20 @@ ipcMain.on('state:flush', (event, state) => {
 });
 ipcMain.handle('state:load', () => store.loadState());
 ipcMain.handle('state:save', (_e, s) => { store.saveState(s); return true; });
-ipcMain.on('win:interactive', (_e, on) => setInteractive(!!on));
+let memoRegionActive = false;
+ipcMain.on('win:memo-region', (event, rects) => {
+  if (!IS_WIN || event.sender !== win?.webContents || !Array.isArray(rects)) return;
+  const scale = win.webContents.getZoomFactor();
+  const shape = rects.map(([x,y,right,bottom]) => ({
+    x: Math.floor(x*scale), y: Math.floor(y*scale),
+    width: Math.ceil(right*scale)-Math.floor(x*scale),
+    height: Math.ceil(bottom*scale)-Math.floor(y*scale)
+  }));
+  win.setShape(shape);
+  memoRegionActive = shape.length > 0;
+  if (memoRegionActive) setInteractive(true);
+});
+ipcMain.on('win:interactive', (_e, on) => setInteractive(memoRegionActive || !!on));
 ipcMain.on('win:focus', () => { if (win) { if (IS_MAC) app.focus({ steal: true }); win.focus(); } });
 ipcMain.on('win:release', () => { if (win && IS_WIN) win.blur(); });
 ipcMain.handle('app:info', () => ({ platform: process.platform, version: app.getVersion().replace(/\+(\d+)$/, '.$1'), demo: DEMO, args: ARGS, proPreview: !app.isPackaged || DEMO }));
@@ -233,6 +247,7 @@ ipcMain.on('settings:apply', (event, s) => {
     if (tray) buildTrayMenu();
   }
   if (s.petVolume !== undefined) petControls?.setVolume(s.petVolume);
+  if (s.bookmarkSide === 'left' || s.bookmarkSide === 'right') petControls?.setBookmarkSide(s.bookmarkSide);
   if (s.petSize !== undefined) petControls?.setSize(s.petSize);
   if (event.sender === win?.webContents && typeof s.proPreview === 'boolean') {
     proPreview = (!app.isPackaged || DEMO) && s.proPreview;
@@ -346,6 +361,7 @@ ipcMain.handle('ai:merge-candidates', (event, notes) => {
 ipcMain.handle('ai:organize', async (_e, payload) => {
   const code = store.getKey('hosted');
   if (hostedAI.direct ? hostedAI.direct.status().openai : store.getKey('openai') || code) return openAIRequest('/organize', payload);
+  if (payload.kind === 'meeting') return {ok:false,error:'회의록 정리를 사용하려면 AI 이용 코드나 OpenAI 키를 연결해 주세요.'};
   const key = store.getKey('anthropic');
   if (!key) return { ok: false, reason: 'nokey' };
   try { return { ok: true, result: await ai.organize(key, payload) }; }

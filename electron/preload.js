@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('api', {
   saveStateSync: (s) => ipcRenderer.sendSync('state:flush', s),
   loadState: () => ipcRenderer.invoke('state:load'),
   saveState: (s) => ipcRenderer.invoke('state:save', s),
+  setMemoRegion: (rects) => ipcRenderer.send('win:memo-region', rects),
   setInteractive: (b) => ipcRenderer.send('win:interactive', b),
   focus: () => ipcRenderer.send('win:focus'),
   release: () => ipcRenderer.send('win:release'),

@@ -76,8 +76,8 @@
 :root[data-theme-pack="pastel"] :is(.basic-icon, .basic-format button, .basic-format .basic-photo):hover { background: #ffffff70; }
 
 /* 마스킹 테이프 (반투명 종이 테이프) */
-:root[data-theme-pack="pastel"] .sheet.basic-note::before,
-:root[data-theme-pack="pastel"] .sheet.basic-note::after {
+:root[data-theme-pack="pastel"] .sheet.basic-note > .memo-tape,
+:root[data-theme-pack="pastel"] .sheet.basic-note > .memo-tape-end {
   content: '';
   position: absolute;
   z-index: 5;
@@ -91,8 +91,8 @@
   clip-path: polygon(3% 0, 97% 4%, 100% 30%, 97% 55%, 100% 80%, 96% 100%, 2% 96%, 0 70%, 3% 45%, 0 20%);
   pointer-events: none;
 }
-:root[data-theme-pack="pastel"] .sheet.basic-note::before { top: -12px; left: calc(50% - 43px); transform: rotate(-2deg); }
-:root[data-theme-pack="pastel"] .sheet.basic-note::after { display: none; }
+:root[data-theme-pack="pastel"] .sheet.basic-note > .memo-tape { top: -12px; left: calc(50% - 43px); transform: rotate(-2deg); }
+:root[data-theme-pack="pastel"] .sheet.basic-note > .memo-tape-end { display: none; }
 
 /* 1) 둥근 사각 */
 :root[data-theme-pack="pastel"] .sheet[data-paper="rounded"] .card { border-radius: 24px; }
@@ -129,9 +129,9 @@
 :root[data-theme-pack="pastel"] .sheet[data-paper="layered"] { transform: rotate(.6deg); }
 /* 6) 모서리 테이프 두 개 */
 :root[data-theme-pack="pastel"] .sheet[data-paper="corner"] .card { border-radius: 2px; }
-:root[data-theme-pack="pastel"] .sheet[data-paper="corner"]::before { top: -6px; left: auto; right: -26px; transform: rotate(38deg); width: 74px; }
-:root[data-theme-pack="pastel"] .sheet[data-paper="corner"]::after { display: block; top: auto; bottom: -6px; left: -24px; transform: rotate(38deg); width: 74px; }
-:root[data-theme-pack="pastel"] .sheet.basic-details[data-paper="corner"]::after { display: none; }
+:root[data-theme-pack="pastel"] .sheet[data-paper="corner"] > .memo-tape { top: -6px; left: auto; right: -26px; transform: rotate(38deg); width: 74px; }
+:root[data-theme-pack="pastel"] .sheet[data-paper="corner"] > .memo-tape-end { display: block; top: auto; bottom: -6px; left: -24px; transform: rotate(38deg); width: 74px; }
+:root[data-theme-pack="pastel"] .sheet.basic-details[data-paper="corner"] > .memo-tape-end { display: none; }
 
 /* 메모지 색 고르기 (메모 아래 도구줄) */
 .paper-colors { display: flex; align-items: center; gap: 5px; margin-left: auto; padding-right: 4px; }
