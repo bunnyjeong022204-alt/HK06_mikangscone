@@ -25,10 +25,13 @@ const DEMO = ARGS.includes('--demo');            // 가짜 바탕화면 배경�
 const IS_MAC = process.platform === 'darwin';
 const IS_WIN = process.platform === 'win32';
 
-if (!app.requestSingleInstanceLock()) { app.quit(); }
+// 이미 실행 중이면 그 앱에 알리고(second-instance) 이 프로세스는 바로 끝낸다.
+const HAS_LOCK = app.requestSingleInstanceLock();
+if (!HAS_LOCK) app.exit(0);
 app.setAppUserModelId('com.mikangscone.bookmarkmemo');
 if (process.platform === 'linux') app.commandLine.appendSwitch('enable-transparent-visuals');
 
+const MODES = ['auto', 'desktop'];
 let win = null, tray = null, interactive = false, lastCursor = '', modeOverride = 'auto';
 let display = null;
 let quitting = false;
@@ -179,24 +182,39 @@ function registerShortcuts() {
 }
 
 /* ───────── IPC ───────── */
+// 오버레이 창의 원래 화면(src/index.html)에서 온 요청만 받는다.
+// 같은 창이라도 다른 페이지로 바뀌었거나 iframe에서 보낸 요청은 거절한다.
+const OVERLAY_URL = require('node:url').pathToFileURL(path.join(__dirname, '..', 'src', 'index.html')).href;
+function fromOverlay(event) {
+  const frame = event.senderFrame;
+  return !!win && !win.isDestroyed() && event.sender === win.webContents &&
+    !!frame && frame === win.webContents.mainFrame && frame.url.split(/[?#]/)[0] === OVERLAY_URL;
+}
+// handle/on 대신 쓰면 출처 확인을 빠뜨릴 수 없다. 거절한 요청에는 rejected 값을 돌려준다.
+const overlayHandle = (channel, fn, rejected = { ok: false }) =>
+  ipcMain.handle(channel, (event, ...args) => (fromOverlay(event) ? fn(event, ...args) : rejected));
+const overlayOn = (channel, fn) =>
+  ipcMain.on(channel, (event, ...args) => { if (fromOverlay(event)) fn(event, ...args); });
+
 ipcMain.on('state:flush', (event, state) => {
+  if (!fromOverlay(event)) { event.returnValue = false; return; }
   try { store.saveState(state); event.returnValue = true; }
   catch { event.returnValue = false; }
 });
-ipcMain.handle('state:load', () => store.loadState());
-ipcMain.handle('state:save', (_e, s) => { store.saveState(s); return true; });
-ipcMain.on('win:interactive', (_e, on) => setInteractive(!!on));
-ipcMain.on('win:focus', () => { if (win) { if (IS_MAC) app.focus({ steal: true }); win.focus(); } });
-ipcMain.on('win:release', () => { if (win && IS_WIN) win.blur(); });
-ipcMain.handle('app:info', () => ({ platform: process.platform, version: app.getVersion().replace(/\+(\d+)$/, '.$1'), demo: DEMO, args: ARGS, proPreview: !app.isPackaged || DEMO }));
+overlayHandle('state:load', () => store.loadState(), null);
+overlayHandle('state:save', async (_e, s) => { await store.saveStateAsync(s); return true; }, false);
+overlayOn('win:interactive', (_e, on) => setInteractive(!!on));
+overlayOn('win:focus', () => { if (IS_MAC) app.focus({ steal: true }); win.focus(); });
+overlayOn('win:release', () => { if (IS_WIN) win.blur(); });
+overlayHandle('app:info', () => ({ platform: process.platform, version: app.getVersion().replace(/\+(\d+)$/, '.$1'), demo: DEMO, args: ARGS, proPreview: !app.isPackaged || DEMO }), null);
 ipcMain.handle('memo-pet:visible', (event, visible) => {
-  if (event.sender !== win?.webContents) return false;
+  if (!fromOverlay(event)) return false;
   if (visible === true) petControls?.show();
   else if (visible === false) pet.setPetVisible(false);
   return petControls?.state().present ?? false;
 });
 ipcMain.handle('memo-pet:controls', async (event, action, id) => {
-  if (!win || event.sender !== win.webContents || !petControls) return null;
+  if (!fromOverlay(event) || !petControls) return null;
   if (action === 'show') petControls.show(typeof id === 'string' ? id : undefined);
   if (action === 'photo' && proPreview && typeof id === 'string') {
     petControls.importPhoto(id);
@@ -204,26 +222,26 @@ ipcMain.handle('memo-pet:controls', async (event, action, id) => {
   return petControls.state();
 });
 ipcMain.handle('memo-pet:schedule-speech', (event, text, id) => {
-  if (event.sender !== win?.webContents || typeof text !== 'string') return false;
+  if (!fromOverlay(event) || typeof text !== 'string') return false;
   const line = text.trim().slice(0, 160);
   return line ? (petControls?.speakSchedule(line, id) ?? false) : false;
 });
 ipcMain.on('memo-pet:show-briefing', (event, id, text) => {
-  if (event.sender === win?.webContents && typeof id === 'string' && typeof text === 'string') {
+  if (fromOverlay(event) && typeof id === 'string' && typeof text === 'string') {
     petControls?.showBriefing(id, text.slice(0, 600));
   }
 });
-ipcMain.on('app:openData', () => shell.openPath(store.dir()));
+overlayOn('app:openData', () => shell.openPath(store.dir()));
 ipcMain.on('pet:perch', (event, id, anchor) => {
-  if (event.sender !== win?.webContents || !(id === null || typeof id === 'string')) return;
+  if (!fromOverlay(event) || !(id === null || typeof id === 'string')) return;
   const origin = win.getBounds();
   const target = anchor && [anchor.x, anchor.y, anchor.width, anchor.height].every(Number.isFinite)
     ? { x: origin.x + anchor.x, y: origin.y + anchor.y, width: anchor.width, height: anchor.height, silent: anchor.silent === true, dashboard: anchor.dashboard === true } : undefined;
   petControls?.perch(id, target);
 });
-ipcMain.on('app:quit', () => app.quit());
+overlayOn('app:quit', () => app.quit());
 ipcMain.on('settings:apply', (event, s) => {
-  if (!s || event.sender !== win?.webContents) return;
+  if (!s || typeof s !== 'object' || !fromOverlay(event)) return;
   if (typeof s.petGuides === 'boolean') {
     petGuides = s.petGuides;
     if (tray && !Array.isArray(s.overviewCards)) buildTrayMenu();
@@ -234,20 +252,24 @@ ipcMain.on('settings:apply', (event, s) => {
   }
   if (s.petVolume !== undefined) petControls?.setVolume(s.petVolume);
   if (s.petSize !== undefined) petControls?.setSize(s.petSize);
-  if (event.sender === win?.webContents && typeof s.proPreview === 'boolean') {
+  if (typeof s.proPreview === 'boolean') {
     proPreview = (!app.isPackaged || DEMO) && s.proPreview;
   }
   if (typeof s.launchAtLogin === 'boolean' && app.isPackaged) {
     const portable = IS_WIN && process.env.PORTABLE_EXECUTABLE_FILE;
     app.setLoginItemSettings({ openAtLogin: s.launchAtLogin, openAsHidden: true, ...(portable ? { path: portable } : {}) });
   }
-  if (s.modeOverride && s.modeOverride !== modeOverride) { modeOverride = s.modeOverride; if (tray) buildTrayMenu(); }
+  if (MODES.includes(s.modeOverride) && s.modeOverride !== modeOverride) { modeOverride = s.modeOverride; if (tray) buildTrayMenu(); }
 });
 
-ipcMain.on('notify', (_e, { title, body, noteId }) => {
-  if (!Notification.isSupported()) return;
+overlayOn('notify', (_e, payload) => {
+  if (!payload || typeof payload !== 'object' || !Notification.isSupported()) return;
+  const title = typeof payload.title === 'string' ? payload.title.slice(0, 200) : '';
+  const body = typeof payload.body === 'string' ? payload.body.slice(0, 1000) : '';
+  const noteId = typeof payload.noteId === 'string' ? payload.noteId : null;
+  if (!title && !body) return;
   const n = new Notification({ title, body, silent: false });
-  n.on('click', () => { send('open-note', noteId); });
+  n.on('click', () => { if (noteId) send('open-note', noteId); });
   n.show();
 });
 
@@ -257,23 +279,23 @@ const openAIRequest = (route, payload) => {
   return key ? personalOpenAI.request(key, route, payload) : hostedAI.request(route, store.getKey('hosted'), payload);
 };
 const notion = require('./notion-export').session();
-ipcMain.handle('notion:action', (event, action, data) => {
-  if (!notion || event.senderFrame !== win?.webContents.mainFrame ||
-      event.senderFrame?.url.split('?')[0] !== require('url').pathToFileURL(path.join(__dirname,'../src/index.html')).href) return {ok:false};
-  return notion(action,data);
-});
+overlayHandle('notion:action', (_e, action, data) => (notion ? notion(action, data) : { ok: false }));
 const keyStatus = () => ({...store.keyStatus(), ...hostedAI.direct?.status()});
-ipcMain.handle('keys:status', keyStatus);
-ipcMain.handle('keys:set', (_e, name, value) => { if (hostedAI.direct && ['openai','kma'].includes(name)) hostedAI.direct.set(name,value);
-  else if (['anthropic', 'hosted', 'openai', 'kma'].includes(name)) store.setKey(name, value);
-  return keyStatus(); });
+overlayHandle('keys:status', keyStatus, {});
+overlayHandle('keys:set', (_e, name, value) => {
+  if (typeof value !== 'string' && value != null) return { ...keyStatus(), error: '키 형식을 확인해 주세요.' };
+  try {
+    if (hostedAI.direct && ['openai','kma'].includes(name)) hostedAI.direct.set(name, value || '');
+    else if (['anthropic', 'hosted', 'openai', 'kma'].includes(name)) store.setKey(name, value);
+    return keyStatus();
+  } catch (e) { return { ...keyStatus(), error: e.message || '키를 저장하지 못했어요.' }; }
+}, {});
 
-// 아이폰 HEIC 사진 → JPEG (화면 쪽 보안 규칙을 느슨하게 하지 않도록 메인 프로세스에서 변환)
-ipcMain.handle('image:dropped-url', async (event, source) => {
-  if (event.sender !== win?.webContents) throw new Error('Unknown drop target');
-  const url = new URL(source);
-  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('Invalid image URL');
-  const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(15000) });
+// 웹에서 끌어온 사진 주소. 내부망(내 컴퓨터·공유기 등) 주소와 그쪽으로 넘기는 리다이렉트는 거절한다.
+const { fetchPublic } = require('./public-fetch');
+overlayHandle('image:dropped-url', async (_e, source) => {
+  if (typeof source !== 'string') throw new Error('Invalid image URL');
+  const response = await fetchPublic(source);
   const type = response.headers.get('content-type')?.split(';')[0] || '';
   if (!response.ok || !type.startsWith('image/')) { await response.body?.cancel(); throw new Error('Image unavailable'); }
   const limit = 60 * 1024 * 1024;
@@ -285,16 +307,21 @@ ipcMain.handle('image:dropped-url', async (event, source) => {
     chunks.push(chunk);
   }
   return { bytes: Buffer.concat(chunks, size), type };
-});
-ipcMain.handle('image:heic', async (_e, buf) => {
+}, null);
+// 아이폰 HEIC 사진 → JPEG (화면 쪽 보안 규칙을 느슨하게 하지 않도록 메인 프로세스에서 변환)
+overlayHandle('image:heic', async (_e, buf) => {
+  if (!(buf instanceof ArrayBuffer || ArrayBuffer.isView(buf)) || buf.byteLength > 60 * 1024 * 1024) throw new Error('Invalid HEIC data');
   const convert = require('heic-convert');
   const out = await convert({ buffer: Buffer.from(buf), format: 'JPEG', quality: 0.85 });
   return new Uint8Array(out);
-});
-ipcMain.handle('ai:summarize', async (_e, payload) => {
+}, null);
+overlayHandle('ai:summarize', async (_e, payload) => {
   const key = store.getKey('anthropic');
   if (!key) return { ok: false, reason: 'nokey' };
-  try { return { ok: true, text: await ai.summarizeAll(key, payload || {}) }; }
+  const input = payload && typeof payload === 'object' ? payload : {};
+  const notes = Array.isArray(input.notes) ? input.notes : [];
+  const voice = typeof input.voice === 'string' ? input.voice.slice(0, 300) : '';
+  try { return { ok: true, text: await ai.summarizeAll(key, { notes, voice }) }; }
   catch (e) { return { ok: false, reason: 'error', error: ai.describeError(e) }; }
 });
 const mentionNote = require('./note-chatter').createNoteChatter(
@@ -306,8 +333,8 @@ ipcMain.handle('pet:note-chatter', async (event, id) => {
   if (event.senderFrame !== event.sender.mainFrame || event.senderFrame?.url !== url || typeof id !== 'string') return '';
   try { return await mentionNote(id); } catch { return ''; }
 });
-ipcMain.handle('ai:search-notes', async (event, payload) => {
-  if (event.sender !== win?.webContents || typeof payload?.query !== 'string' || !Array.isArray(payload.notes)) {
+overlayHandle('ai:search-notes', async (_e, payload) => {
+  if (typeof payload?.query !== 'string' || !Array.isArray(payload.notes)) {
     return { ok: false };
   }
   const key = store.getKey('anthropic');
@@ -321,10 +348,8 @@ ipcMain.handle('ai:search-notes', async (event, payload) => {
   try { return { ok: true, indexes: await ai.searchNotes(key, { query, notes }) }; }
   catch (e) { return { ok: false, reason: 'error', error: ai.describeError(e) }; }
 });
-ipcMain.handle('calendar:action', async (event, action) => {
-  if (event.senderFrame !== win?.webContents.mainFrame ||
-      event.senderFrame?.url.split('?')[0] !== require('url').pathToFileURL(path.join(__dirname,'../src/index.html')).href ||
-      !['status','connect','today','disconnect'].includes(action)) return {ok:false};
+overlayHandle('calendar:action', async (_e, action) => {
+  if (!['status','connect','today','disconnect'].includes(action)) return {ok:false};
   if (hostedAI.direct && ['today','connect'].includes(action) && !(await hostedAI.request('/calendar/client')).ok) {
     const selection = await require('electron').dialog.showOpenDialog(win,{title:'Google 데스크톱 OAuth JSON 선택',properties:['openFile'],filters:[{name:'JSON',extensions:['json']}]});
     const state = await calendar('status');
@@ -334,16 +359,14 @@ ipcMain.handle('calendar:action', async (event, action) => {
   }
   return calendar(action);
 });
-ipcMain.handle('weather:get', async (_e, city) => {
-  try { return await getWeather(city); }
+overlayHandle('weather:get', async (_e, city) => {
+  try { return await getWeather(typeof city === 'string' ? city : ''); }
   catch { return { ok: false, error: '날씨를 가져오지 못했어요. 인터넷 연결을 확인해 주세요.' }; }
 });
-ipcMain.handle('keys:test', (_e, name) => name === 'kma' ? getWeather('서울') : name === 'openai' ? openAIRequest('/status') : name === 'hosted' ? hostedAI.request('/status', store.getKey(name)) : ai.testKey(store.getKey('anthropic')));
-ipcMain.handle('ai:merge-candidates', (event, notes) => {
-  if (event.sender !== win?.webContents) return { ok: false };
-  return openAIRequest('/merge-candidates', { notes });
-});
-ipcMain.handle('ai:organize', async (_e, payload) => {
+overlayHandle('keys:test', (_e, name) => name === 'kma' ? getWeather('서울') : name === 'openai' ? openAIRequest('/status') : name === 'hosted' ? hostedAI.request('/status', store.getKey(name)) : ai.testKey(store.getKey('anthropic')));
+overlayHandle('ai:merge-candidates', (_e, notes) => openAIRequest('/merge-candidates', { notes }));
+overlayHandle('ai:organize', async (_e, payload) => {
+  if (!payload || typeof payload !== 'object') return { ok: false, reason: 'error', error: '메모 형식을 확인해 주세요.' };
   const code = store.getKey('hosted');
   if (hostedAI.direct ? hostedAI.direct.status().openai : store.getKey('openai') || code) return openAIRequest('/organize', payload);
   const key = store.getKey('anthropic');
@@ -359,6 +382,7 @@ app.on('second-instance', (_event, args) => {
   else send('cmd', 'summon');
 });
 app.whenReady().then(() => {
+  if (!HAS_LOCK) return;
   if (IS_MAC && app.dock) app.dock.hide(); // 독 아이콘 없이 상주 (메뉴 막대 아이콘으로 조작)
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(['notifications', 'clipboard-sanitized-write'].includes(perm)));
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => ['notifications'].includes(perm));

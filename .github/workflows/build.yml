@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
-    branches: ['main', 'claude/quirky-mayer-sc9las']
+    branches: ['main']
     paths: ['src/**', 'electron/**', 'pet/**', 'build/**', 'package.json', 'package-lock.json', '.github/workflows/build.yml']
 permissions:
   contents: read

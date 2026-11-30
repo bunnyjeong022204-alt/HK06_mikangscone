@@ -28,6 +28,21 @@ while($true){
   Start-Sleep -Milliseconds 500
 }`;
 
+// 데이터 폴더에 감시 스크립트를 쓴다. 내용이 같으면 다시 쓰지 않는다.
+function writeScript(folder = require('electron').app.getPath('userData')) {
+  const fs = require('fs');
+  const file = require('path').join(folder, 'foreground-watch.ps1');
+  const body = '﻿' + PS_SCRIPT.trim().replace(/\r?\n/g, '\r\n') + '\r\n';   // BOM: Windows PowerShell 5.1이 UTF-8로 읽게 한다
+  let current = null;
+  try { current = fs.readFileSync(file, 'utf8'); } catch {}
+  if (current !== body) {
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(file + '.tmp', body, 'utf8');
+    fs.renameSync(file + '.tmp', file);
+  }
+  return file;
+}
+
 /**
  * @param {(info:{kind:'desktop'|'app'|'self'|'unknown', name:string, browser:boolean})=>void} onChange
  * @param {()=>number[]} ownPids  이 앱 자신의 pid 목록 (내 창이 앞에 있으면 'self')
@@ -40,10 +55,17 @@ function watchForeground(onChange, ownPids) {
   };
 
   if (process.platform === 'win32') {
+    // 스크립트를 인코딩해 명령줄에 숨기거나(-EncodedCommand) 실행 정책을 끄면(Bypass) 백신이 악성 행위로 오인하기 쉽다.
+    // 그래서 누구나 열어 볼 수 있는 .ps1 파일로 데이터 폴더에 써 두고, 내 컴퓨터에서 만든 스크립트만 허용하는
+    // RemoteSigned 정책으로 실행한다. (회사 PC처럼 정책이 막혀 있으면 감지만 꺼지고 앱은 계속 동작한다.)
+    let scriptPath;
+    try { scriptPath = writeScript(); }
+    catch { emit({ kind: 'unknown', name: '', browser: false }); return () => { stopped = true; }; }
+    let failures = 0;
     const start = () => {
       if (stopped) return;
-      const enc = Buffer.from(PS_SCRIPT, 'utf16le').toString('base64');
-      child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc], { windowsHide: true });
+      child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File', scriptPath], { windowsHide: true });
+      child.stdout.once('data', () => { failures = 0; });
       let buf = '';
       child.stdout.on('data', (d) => {
         buf += d.toString('utf8');
@@ -58,7 +80,14 @@ function watchForeground(onChange, ownPids) {
           else emit({ kind: 'app', name, browser: BROWSERS.test(name) });
         }
       });
-      child.on('exit', () => { child = null; if (!stopped) setTimeout(start, 3000); });
+      // 정책 때문에 바로 끝나는 경우 끝없이 다시 띄우지 않도록 실패할수록 간격을 늘린다.
+      child.on('exit', () => {
+        child = null;
+        if (stopped) return;
+        failures++;
+        if (failures >= 3) emit({ kind: 'unknown', name: '', browser: false });
+        timer = setTimeout(start, Math.min(3000 * 2 ** Math.max(0, failures - 1), 5 * 60 * 1000));
+      });
       child.on('error', () => { child = null; emit({ kind: 'unknown', name: '', browser: false }); });
     };
     start();
@@ -85,4 +114,4 @@ function watchForeground(onChange, ownPids) {
   return () => { stopped = true; if (child) child.kill(); clearTimeout(timer); };
 }
 
-module.exports = { watchForeground };
+module.exports = { watchForeground, writeScript, PS_SCRIPT };

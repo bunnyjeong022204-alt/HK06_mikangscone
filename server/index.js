@@ -32,7 +32,24 @@ async function readMemo(req, merge) {
   }
   return memo;
 }
-function service(ledger, key, provider = fetch) {
+// AI 이용 코드 없이 열려 있는 캘린더·날씨 경로는 접속 주소별로 1분에 limit번까지만 받는다.
+// 프록시 뒤에서 돌릴 때만 TRUST_PROXY=1로 X-Forwarded-For의 첫 주소를 믿는다.
+function rateLimiter(limit = 30, windowMs = 60_000, now = Date.now) {
+  const hits = new Map();
+  return (req) => {
+    const forwarded = process.env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    const ip = forwarded || req.socket.remoteAddress || '';
+    const t = now();
+    const entry = hits.get(ip);
+    if (!entry || entry.reset <= t) {
+      if (hits.size > 10_000) for (const [k, v] of hits) if (v.reset <= t) hits.delete(k);
+      hits.set(ip, { count: 1, reset: t + windowMs });
+      return true;
+    }
+    return ++entry.count <= limit;
+  };
+}
+function service(ledger, key, provider = fetch, allowOpenRoute = rateLimiter()) {
   const weather = weatherService(process.env.KMA_SERVICE_KEY, provider);
   return http.createServer(async (req, res) => {
     function send(status, data) {
@@ -40,6 +57,8 @@ function service(ledger, key, provider = fetch) {
       res.end(JSON.stringify(data));
     }
     try {
+      const open = req.url.startsWith('/calendar/') || (req.method === 'GET' && req.url.startsWith('/weather?'));
+      if (open && !allowOpenRoute(req)) throw invalid(429, '요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.');
       if (req.url.startsWith('/calendar/')) return await calendarRoute(req, send, provider);
       if (req.method === 'GET' && req.url.startsWith('/weather?')) {
         const city = new URL(req.url,'http://localhost').searchParams.get('city');
@@ -95,4 +114,4 @@ if (require.main === module) {
     service(ledger, process.env.OPENAI_API_KEY).listen(Number(process.env.PORT || 8787), process.env.HOST || '127.0.0.1');
   }
 }
-module.exports = { service };
+module.exports = { service, rateLimiter };

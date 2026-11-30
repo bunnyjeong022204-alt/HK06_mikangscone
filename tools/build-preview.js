@@ -19,7 +19,7 @@ stage = stage.slice(0, stage.indexOf('<div class="demo-bg"')) + stage.slice(stag
 // 테마: src/themes/themes.js 다음에 src/themes/<이름>/theme.js·theme.css 를 모두 넣는다
 const THEME_DIR = path.join(ROOT, 'src', 'themes');
 const themeIds = fs.readdirSync(THEME_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
-const scripts = ['parse.js', 'characters.js', 'themes/themes.js', ...themeIds.filter((id) => fs.existsSync(path.join(THEME_DIR, id, 'theme.js'))).map((id) => `themes/${id}/theme.js`), 'cutout.js', 'drop-content.js', 'basic-note.js', 'merge-notes.js', 'weekly-letter.js', 'app.js'];
+const scripts = ['parse.js', 'characters.js', 'themes/themes.js', ...themeIds.filter((id) => fs.existsSync(path.join(THEME_DIR, id, 'theme.js'))).map((id) => `themes/${id}/theme.js`), 'cutout.js', 'drop-content.js', 'basic-note.js', 'merge-notes.js', 'weekly-letter.js', 'photo-decode.js', 'app.js'];
 // 테마의 로컬 글꼴과 이미지를 한 파일짜리 미리보기에 포함한다.
 const themeAssetTypes = { woff2: 'font/woff2', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml' };
 const themeCss = themeIds.filter((id) => fs.existsSync(path.join(THEME_DIR, id, 'theme.css'))).map((id) =>
