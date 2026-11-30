@@ -40,7 +40,13 @@
 
   function guessKeyword(text, title) {
     const all = (title ? title + '\n' : '') + (text || '');
-    for (const [k, v] of KWDICT) if (all.includes(k)) return v;
+    // 여러 단어가 걸리면 글에서 가장 먼저 나온 것(첫 줄의 대표 항목)을 고른다. 같은 자리면 긴 단어(회의자료 > 회의).
+    let found = null;
+    for (const [k, v] of KWDICT) {
+      const at = all.indexOf(k);
+      if (at >= 0 && (!found || at < found.at || (at === found.at && k.length > found.k.length))) found = { at, k, v };
+    }
+    if (found) return found.v;
     const src = (title || all).split(/\n/)[0].trim();
     const tok = (src.split(/[\s,/]+/).filter(Boolean)[0] || '').replace(PARTICLE, '');
     return (tok || '메모').slice(0, 6);
@@ -53,6 +59,22 @@
 
   const DROP = new Set(['에', '까지', '부터', '쯤', '정도', '에는', '엔', '마다', '전에', '전까지', '안에', '이내']);
   const DATE_RE = /모레|내일|오늘|글피|(다음\s*달|다음달)\s*\d{1,2}\s*일|\d+\s*일\s*(뒤|후)|\d+\s*(시간|분)\s*(뒤|후)|(다음\s*주|담주|이번\s*주)?\s*(주말|[일월화수목금토]요일)|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\/\d{1,2}|(오전|오후|아침|저녁|점심|밤|새벽)?\s*\d{1,2}\s*시(?!간)(\s*\d{1,2}\s*분|\s*반)?|\d{1,2}:\d{2}|정오|자정/g;
+
+  // "…알려줘", "알람 맞춰 주세요"처럼 비서에게 하는 부탁 표현은 일정 이름에서 뺀다.
+  const REQUEST_TAIL = new RegExp('\\s*(?:(?:에\\s*대해\\s*)?(?:알림|알람|리마인더)(?:을|를)?\\s*(?:설정|등록|추가|예약|맞춰)?\\s*(?:해)?\\s*' +
+    '|(?:좀\\s*)?(?:알려|챙겨|기억해|기억시켜|상기시켜|메모해|적어|저장해|등록해|넣어)\\s*' +
+    '|잊지\\s*않게\\s*(?:해)?\\s*|부탁(?:해|해요|합니다|드려요)?\\s*$)' +
+    '(?:\\s*(?:줘|줄래|주세요|줄\\s*수\\s*있어|주시겠어요|주실래요|줘요|달라)\\??)?[.!~\\s]*$', 'u');
+  function stripRequest(title) {
+    let t = String(title || '').trim();
+    for (let i = 0; i < 3; i++) {
+      const next = t.replace(REQUEST_TAIL, '').trim();
+      if (next === t) break;
+      t = next;
+    }
+    // "우유 사라고", "운동하라고" → "우유 사기", "운동하기"
+    return t.replace(/으?라고$/u, '기').replace(/(?:하도록|도록|하게)$/u, '').trim();
+  }
 
   /** 한 줄(문장)에서 일정 하나를 찾는다. 없으면 null. */
   function parseLine(line, now) {
@@ -104,10 +126,10 @@
     if (at.getTime() < now.getTime() - 60000 && !(hr == null && relMs == null && +startOfDay(at) === +today)) return null;
 
     const deadline = /까지|마감|제출|전까지|이내/.test(line);
-    const title = line.replace(DATE_RE, ' ')
+    const title = stripRequest(line.replace(DATE_RE, ' ')
       .split(/\s+/).filter((t) => t && !DROP.has(t)).join(' ')
       .replace(/^(까지|에|는|은)\s*/, '')
-      .replace(/^[\s,·:\-–]+|[\s,·:\-–]+$/g, '').slice(0, 26) || '일정';
+      .replace(/^[\s,·:\-–]+|[\s,·:\-–]+$/g, '')).slice(0, 26) || '일정';
     return { title, at: at.getTime(), repeat: /매일/.test(line) ? 'daily' : /매주/.test(line) ? 'weekly' : 'none', deadline, allDay: hr == null && relMs == null };
   }
 
@@ -212,5 +234,5 @@
     return event.repeat === 'daily' || (event.repeat === 'weekly' && first.getDay() === date.getDay());
   }
 
-  return { scheduleQuestion, occursOn, shortSectionName, searchWords, matchesSearch, DAYMS, WD, pad, startOfDay, addDays, fmtTime, fmtWhen, fmtIn, fmtDate, isoLocal, guessKeyword, summarize, parseLine, parseEvents, localAnalyze, stripBullet };
+  return { scheduleQuestion, occursOn, shortSectionName, searchWords, matchesSearch, DAYMS, WD, pad, startOfDay, addDays, fmtTime, fmtWhen, fmtIn, fmtDate, isoLocal, guessKeyword, summarize, parseLine, parseEvents, localAnalyze, stripBullet, stripRequest };
 });

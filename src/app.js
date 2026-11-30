@@ -211,10 +211,17 @@ const SEC_HINTS = [
   [/생활|일상|집|개인|가족/, /장보기|마트|병원|치과|택배|청소|운동|약속|생일|가족|요리|은행|결제|예약|여행|우유|빨래|약/],
   [/아이디어|생각|영감|메모/, /아이디어|후보|생각|영감|이름|떠오른/],
 ];
+// 할 일이 여러 개 섞인 메모도 맞게 넣도록, 처음 걸리는 섹션이 아니라 단서가 가장 많은 섹션을 고른다.
 function guessSection(n) {
   const text = `${n.keyword} ${n.title} ${n.text}`;
-  for (const [nameRe, textRe] of SEC_HINTS) { if (!textRe.test(text)) continue; const x = S.sections.find((y) => nameRe.test(y.name)); if (x) return x.id; }
-  return '';
+  let best = '', bestScore = 0;
+  for (const [nameRe, textRe] of SEC_HINTS) {
+    const x = S.sections.find((y) => nameRe.test(y.name));
+    if (!x) continue;
+    const score = (text.match(new RegExp(textRe.source, 'g')) || []).length;
+    if (score > bestScore) { best = x.id; bestScore = score; }
+  }
+  return best;
 }
 function addSection(name) {
   name = P.shortSectionName(String(name || '')); if (!name) return null;
@@ -1219,6 +1226,35 @@ function tick() {
   deliverWeeklyLetter(now);
   void announcePetSchedule(now);
   if (dirty) { save(); renderTabs(); refreshAgenda(); }
+}
+/* 처음 실행: 펫이 사용법을 한 번 말해 주고, 예시 메모를 지울 수 있게 한다. */
+function welcomeFirstRun() {
+  const speaker = activePetId || petIdFor(S.settings.character) || S.settings.character;
+  const desktopPet = !!api.petScheduleSpeech && petPresent;
+  const line = voiceLine('welcome', { desktopPet },
+    desktopPet ? '반가워요! 저를 우클릭하면 메모 책갈피가 열려요. 오른쪽 버튼을 1초 누르고 있으면 오늘 일정을 알려드려요!'
+      : '반가워요! 화면 오른쪽 책갈피를 누르면 메모가 열려요. + 버튼으로 새 메모를 써 보세요!', speaker);
+  // 펫 창이 막 뜨는 중이면 말풍선을 못 띄우니 몇 번 다시 시도한다.
+  const speak = async (attempt = 0) => {
+    if (desktopPet && !perchedSpecies) {
+      if (await api.petScheduleSpeech(line, C.CHARS[speaker]?.petId || speaker).catch(() => false)) return;
+      if (attempt < 5) { setTimeout(() => speak(attempt + 1), 2000); return; }
+    }
+    say(line, { ttl: 10000 });
+  };
+  setTimeout(() => speak(), 1500);
+  nextPetBriefAt = Math.max(nextPetBriefAt, Date.now() + 60_000);   // 아침 브리핑과 겹치지 않게
+  toast({
+    title: '예시 메모 6개를 넣어 두었어요',
+    body: '둘러보기용이라 알람은 꺼져 있어요. 필요 없으면 한 번에 지울 수 있어요.',
+    actions: [
+      { label: '예시 메모 지우기', primary: true, run: () => {
+        trashNotes(S.notes.filter((n) => n.sample));   // 복원 버튼이 있는 안내도 함께 뜬다
+        refreshAgenda();
+      } },
+      { label: '둘러볼게요' },
+    ],
+  });
 }
 let nextPetBriefAt = 0;
 let petBriefPending = false;
@@ -2527,8 +2563,9 @@ function renderBoard() {
   const groups = h('div', { id: 'overview-groups' });
   const quick = h('input', { type: 'text', placeholder: '메모 쓰기', 'aria-label': '빠른 메모', required: true });
   const quickSection = h('select', { class: 'overview-quick-section', 'aria-label': '빠른 메모 섹션' },
-    h('option', { value: '' }, '분류 없음'),
-    S.sections.map((section) => h('option', { value: section.id, selected: section.id === openSec }, section.name)));
+    // 기본은 자동 분류: 메모를 정리할 때 내용에 맞는 섹션으로 넣는다.
+    h('option', { value: '' }, '자동 분류'),
+    S.sections.map((section) => h('option', { value: section.id }, section.name)));
   if (S.overviewDraft) {
     quick.value = S.overviewDraft.text || '';
     quickSection.value = secById(S.overviewDraft.section) ? S.overviewDraft.section : '';
@@ -2659,8 +2696,9 @@ function applySide() {
 function seed() {
   const mk = (theme, sectionId, text, x = {}) => {
     const a = P.localAnalyze(text, x.title || '');
-    const n = { id: uid(), theme, sectionId, secManual: true, title: x.title || '', text, keyword: x.keyword || a.keyword, kwManual: false, summary: a.summary, events: [], photos: [], stickers: x.stickers || [], aiSource: 'local', createdAt: Date.now() - (x.age || 0), viewedAt: Date.now() - (x.age || 0), orgHash: '' };
-    for (const ev of a.events) addEvent(n, ev);
+    const n = { id: uid(), theme, sectionId, secManual: true, title: x.title || '', text, keyword: x.keyword || a.keyword, kwManual: false, summary: a.summary, events: [], photos: [], stickers: x.stickers || [], aiSource: 'local', createdAt: Date.now() - (x.age || 0), viewedAt: Date.now() - (x.age || 0), orgHash: '', sample: true };
+    // 예시 메모의 일정은 사용자의 진짜 일정이 아니므로 알람을 꺼 둔다.
+    for (const ev of a.events) { const e = addEvent(n, ev); if (e) e.alarm = false; }
     n.orgHash = noteHash(n);
     return n;
   };
@@ -2981,7 +3019,8 @@ async function boot() {
   });
   const notice = loaded?._recoveryNotice;
   if (loaded) delete loaded._recoveryNotice;
-  S = normalize(loaded && Array.isArray(loaded.notes) ? loaded : seed());
+  const firstRun = !(loaded && Array.isArray(loaded.notes));
+  S = normalize(firstRun ? seed() : loaded);
   for (const n of S.notes) if (n.sectionId === undefined) { n.sectionId = guessSection(n); n.secManual = false; } // 섹션이 생기기 전 메모
   keys = await api.keyStatus().catch(() => keys);
   if (!Number.isInteger(S.settings.petVolume) || S.settings.petVolume < 0 || S.settings.petVolume > 100) S.settings.petVolume = DEFAULTS.petVolume;
@@ -3001,6 +3040,7 @@ async function boot() {
     if (state?.present && species && activePetId !== species) await refreshPetControls('show', species);
   }
   save();
+  if (firstRun) welcomeFirstRun();
   tick(); setInterval(tick, 5000);
   // 디버그/스크린샷용 훅
   window.__mk = { selectCharacter, paperOf, S: () => S, openNote, newNote, toggleDock, openPeek, openSettings, toggleAgenda, say, closeAll, askAssistant, setMood, applyMode, openBoard, closeBoard, toggleSection, toggleMenu, setCtx: (c) => { ctx = c; applyMode(); } };

@@ -85,3 +85,19 @@ test('일정 조회는 날짜 경계와 메모 작성 의도를 구별한다', (
   assert.ok(!P.occursOn(recurring,new Date(2026,10,24)));
   assert.ok(!P.occursOn({...recurring,done:true},new Date(2026,10,30)));
 });
+
+test('비서에게 하는 부탁 표현은 일정 이름에서 뺀다', () => {
+  const now = new Date(2026, 10, 30, 11, 0);
+  const title = (s) => P.parseEvents(s, now)[0]?.title;
+  assert.equal(title('모레 저녁 7시 민지 생일 선물 사기 알려줘'), '민지 생일 선물 사기');
+  assert.equal(title('내일 3시 회의 알림 설정해줘'), '회의');
+  assert.equal(title('금요일까지 보고서 제출 잊지 않게 해줘'), '보고서 제출');
+  assert.equal(title('내일 아침 8시에 우유 사라고 알려줘'), '우유 사기');
+  assert.equal(title('내일 2시 치과 예약 리마인더 부탁해'), '치과 예약');
+  assert.equal(title('내일 3시 알림판 교체'), '알림판 교체');
+});
+
+test('여러 할 일이 섞인 메모는 처음 나온 대표 항목으로 키워드를 정한다', () => {
+  assert.equal(P.guessKeyword('내일 오후 3시 치과 예약\n금요일까지 보고서 제출\n우유, 계란 사기'), '치과');
+  assert.equal(P.guessKeyword('내일 12시까지 회의자료 제출'), '회의자료');
+});
