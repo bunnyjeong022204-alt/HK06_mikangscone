@@ -10,3 +10,4 @@ client_secret*.json
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+preview/

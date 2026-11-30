@@ -1,8 +1,8 @@
 [data-theme-pack="basic"] {
-  --mikkang-ink:#18181b; --mikkang-muted:#71717a; --mikkang-surface:#fff;
-  --mikkang-paper:#fafafa; --mikkang-sage-light:#f4f4f5; --mikkang-yellow:#fef3c7;
-  --mikkang-shadow:0 1px 2px #0000000f; --floating-shadow:0 8px 20px #0000001a;
-  --mikkang-line:#e4e4e7; --mikkang-action:#18181b; --mikkang-bg:#fafafa;
+  --peekit-ink:#18181b; --peekit-muted:#71717a; --peekit-surface:#fff;
+  --peekit-paper:#fafafa; --peekit-sage-light:#f4f4f5; --peekit-yellow:#fef3c7;
+  --peekit-shadow:0 1px 2px #0000000f; --floating-shadow:0 8px 20px #0000001a;
+  --peekit-line:#e4e4e7; --peekit-action:#18181b; --peekit-bg:#fafafa;
 }
 .memoring-avatar { display:inline-block; width:100%; height:100%; background:url('memoring.png') center/contain no-repeat; }
 [data-theme-pack="basic"] #bookmark-pet[data-species="basic-memoring"] { background-image:url('memoring.png'); }
@@ -16,7 +16,7 @@
 
 [data-theme-pack="basic"].memoring-holiday .memoring-avatar { background-image:url('christmas.png'); }
 [data-theme-pack="basic"].memoring-rain .memoring-avatar { background-image:url('rain.png'); }
-[data-theme-pack="basic"] .mikkang-overview { background:#fafafa radial-gradient(#e4e4e7 1px, transparent 1px) 0 0/16px 16px; }
+[data-theme-pack="basic"] .peekit-overview { background:#fafafa radial-gradient(#e4e4e7 1px, transparent 1px) 0 0/16px 16px; }
 [data-theme-pack="basic"] .basic-note .card .basic-note-head { color:var(--pi); }
 [data-theme-pack="basic"] .stage .tab:is(.sec,.sub) { transform:none; border-radius:8px; }
 [data-theme-pack="basic"] .basic-note .card { box-shadow:var(--floating-shadow); }

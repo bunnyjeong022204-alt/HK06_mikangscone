@@ -27,7 +27,7 @@ function authorize(clientId) {
       }
       const code = u.searchParams.get('code');
       res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','Connection':'close'});
-      res.end('미깡메모 앱으로 돌아가 연결 결과를 확인하세요.');
+      res.end('PeeKit 앱으로 돌아가 연결 결과를 확인하세요.');
       finish(code ? null : Error('Google 캘린더 연결을 취소했어요.'),{code,code_verifier:verifier,redirect_uri:redirect});
     });
     const timer = setTimeout(() => finish(Error('연결 시간이 지났어요. 다시 연결해 주세요.')),180000);

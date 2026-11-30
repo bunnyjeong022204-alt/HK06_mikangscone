@@ -9,7 +9,7 @@ $config = Get-Content -LiteralPath $picker.FileName -Raw -Encoding UTF8 | Conver
 if (-not $config.installed.client_id -or -not $config.installed.client_secret) { throw 'Choose a Desktop app OAuth JSON.' }
 $secret = Read-Host 'KMA serviceKey (data.go.kr)' -AsSecureString
 $repo = Split-Path -Parent $PSScriptRoot
-$privateDir = Join-Path $env:LOCALAPPDATA 'MikangMemoDev'
+$privateDir = Join-Path $env:LOCALAPPDATA 'PeeKitDev'
 New-Item -ItemType Directory -Path $privateDir -Force | Out-Null
 $server = $null
 Push-Location $repo

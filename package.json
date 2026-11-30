@@ -1,11 +1,11 @@
 {
-  "name": "mikang-bookmark-memo",
+  "name": "peekit",
   "productName": "PeeKit",
   "version": "0.3.2",
   "description": "바탕화면 책갈피 메모 + AI 비서 캐릭터 (Electron, Windows/macOS)",
   "main": "electron/main.js",
   "license": "MIT",
-  "author": "mikangscone",
+  "author": "PeeKit",
   "scripts": {
     "start:direct": "npm run build:pet && electron . --direct-api",
     "start:integrations": "powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File server/start-local.ps1",

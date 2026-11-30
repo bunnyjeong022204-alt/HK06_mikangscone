@@ -2,9 +2,9 @@
 
 바탕화면 가장자리에 책갈피처럼 붙어 있는 메모지 + AI 비서 캐릭터. Windows와 macOS에서 동작하는 Electron 앱입니다.
 
-**[Windows 실행파일 바로 받기](https://github.com/bunnyjeong022204-alt/HK06_mikangscone/raw/refs/heads/main/MikangMemo-Windows.exe)** · Windows 64비트. 다운로드 폴더에서 약 204MB인 `MikangMemo-Windows.exe`를 더블클릭하면 설치 없이 실행돼요.
+**[Windows 실행파일 바로 받기](https://github.com/bunnyjeong022204-alt/HK06_mikangscone/raw/refs/heads/main/PeeKit-Windows.exe)** · Windows 64비트. 다운로드 폴더에서 약 204MB인 `PeeKit-Windows.exe`를 더블클릭하면 설치 없이 실행돼요.
 
-**macOS 다운로드** · [Apple Silicon (M 시리즈)](https://github.com/bunnyjeong022204-alt/HK06_mikangscone/raw/refs/heads/main/MikangMemo-macOS-AppleSilicon.dmg) · [Intel Mac](https://github.com/bunnyjeong022204-alt/HK06_mikangscone/raw/refs/heads/main/MikangMemo-macOS-Intel.dmg). `.dmg`를 열고 **PeeKit**를 응용 프로그램 폴더에 옮긴 뒤 실행하세요.
+**macOS 다운로드** · [Apple Silicon (M 시리즈)](https://github.com/bunnyjeong022204-alt/HK06_mikangscone/raw/refs/heads/main/PeeKit-macOS-AppleSilicon.dmg) · [Intel Mac](https://github.com/bunnyjeong022204-alt/HK06_mikangscone/raw/refs/heads/main/PeeKit-macOS-Intel.dmg). `.dmg`를 열고 **PeeKit**를 응용 프로그램 폴더에 옮긴 뒤 실행하세요.
 
 `main`의 앱 코드가 바뀌면 GitHub Actions가 세 파일을 다시 빌드하고 검증한 뒤 저장소 최상위 파일을 Git LFS로 갱신해요.
 
@@ -34,7 +34,7 @@
 - 캐릭터에게 사진이나 글을 끌어다 놓으면 받아들어요. 문어 옆에 커서를 잠시 두었다가 내민 촉수 끝에 대면 하이파이브를 하고, 쉬는 곰돌이는 곁에 머문 커서에 차를 권해요.
 - **걷기**: 펫은 바닥을 좌우로 걷다가 화면 끝에 닿으면 방향을 바꿔요.
 - **AI 비서 메뉴**: 모아보기의 말풍선 버튼이나 트레이의 `AI 비서`에서 열 수 있어요.
-- **디자인**: 미깡스콘 프로토타입의 크림색 종이와 세이지 색상, Pretendard를 적용했어요.
+- **디자인**: PeeKit 프로토타입의 크림색 종이와 세이지 색상, Pretendard를 적용했어요.
 
 ### AI 비서 (자동화)
 
@@ -57,7 +57,7 @@
 npm run preview
 ```
 
-`preview/mikang-preview.html`이 만들어져요. 미리보기에서는 브라우저 창을 쓰면 "웹 사용 중", 창을 내리거나 바탕화면을 누르면 "바탕화면"으로 바뀌고, 화면 왼쪽·오른쪽 끝의 점선 띠에 마우스를 대면 최근 메모가 나와요. claude.ai에서 열면 API 키 없이 Claude 정리도 동작해요.
+`preview/peekit-preview.html`이 만들어져요. 미리보기에서는 브라우저 창을 쓰면 "웹 사용 중", 창을 내리거나 바탕화면을 누르면 "바탕화면"으로 바뀌고, 화면 왼쪽·오른쪽 끝의 점선 띠에 마우스를 대면 최근 메모가 나와요. claude.ai에서 열면 API 키 없이 Claude 정리도 동작해요.
 
 ## 실행하기 (개발용)
 
@@ -147,6 +147,6 @@ test/            날짜 인식 테스트
 설정 → **테마**에서 테마를 고르면 색·글꼴·메모지·AI 비서 캐릭터·데스크톱 펫이 함께 바뀌어요. 팀원마다 테마를 하나씩 맡아 `src/themes/<이름>/`에 만들어요 — 방법은 [hk06-docs/docs/THEMES.md](hk06-docs/docs/THEMES.md).
 
 - **파스텔** (진현주): 마스킹 테이프로 붙인 종이 메모지(둥근 사각·반듯한 사각·찢은 종이·찢은 줄노트·겹친 종이·모서리 테이프), 메모지 색 5가지(하늘·라벤더·크림·벚꽃·민트), 말랑 문어비서, 메모먼트 꾹꾹체(컴퓨터에 설치되어 있을 때).
-- **모노 스케치** (mikangscone): 밝은 테마와 다크 테마, 스케치 메모지 6가지, 까망이, Pretendard.
+- **모노 스케치** (PeeKit): 밝은 테마와 다크 테마, 스케치 메모지 6가지, 까망이, Pretendard.
 - **빈티지 크래프트**: 올리브색과 빛바랜 잉크, 크래프트 메모지, 테디 비서, 고운돋움과 Gaegu.
 - **블록 장난감**: 색색의 블록 모양 책갈피와 위젯, 블록 공룡, Mona12.

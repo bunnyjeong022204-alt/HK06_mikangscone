@@ -16,7 +16,7 @@ const { calendar } = require('./google-calendar');
 const { displayEdge } = require('./display-edge');
 
 // Keep the original Electron profile after the product rename.
-const profile = process.env.MIKKANG_USER_DATA || path.join(app.getPath('appData'), 'Mikang Memo');
+const profile = process.env.PEEKIT_USER_DATA || path.join(app.getPath('appData'), 'Mikang Memo');
 require('node:fs').mkdirSync(profile, { recursive: true });
 app.setPath('userData', profile);
 const pet = require('../dist-pet/main/index.cjs');

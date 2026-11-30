@@ -212,8 +212,8 @@ const isEmpty = (n) => !n.text.trim() && !n.title.trim() && !n.keyword.trim() &&
 /* ─────────── 섹션 (큰 책갈피) ─────────── */
 // 책갈피는 섹션(업무·생활·아이디어 …) 단위로 붙고, 섹션을 누르면 그 안의 메모 책갈피가 펼쳐진다.
 const SEC_COLORS = [
-  { bg: 'var(--mikkang-blue)', ink: 'var(--section-theme-ink, #2e4845)' }, { bg: 'var(--mikkang-pink)', ink: 'var(--section-theme-ink, #5a2331)' },
-  { bg: 'var(--mikkang-yellow)', ink: 'var(--section-theme-ink, #5a4712)' }, { bg: 'var(--section-green, #cbdccc)', ink: '#2f4a2a' },
+  { bg: 'var(--peekit-blue)', ink: 'var(--section-theme-ink, #2e4845)' }, { bg: 'var(--peekit-pink)', ink: 'var(--section-theme-ink, #5a2331)' },
+  { bg: 'var(--peekit-yellow)', ink: 'var(--section-theme-ink, #5a4712)' }, { bg: 'var(--section-green, #cbdccc)', ink: '#2f4a2a' },
   { bg: 'var(--section-cream, #eee3bd)', ink: '#514531' }, { bg: 'var(--section-orange, #f7d0a9)', ink: '#5c3214' },
   { bg: 'var(--section-gray, #eae9df)', ink: '#454a43' }, { bg: 'var(--section-red, #e99868)', ink: '#48291a' },
 ];
@@ -316,7 +316,7 @@ function updateHit() {
   if ((modalOpen && modalKind !== 'board') || dragging || memoPointer !== null || memoNativeDrag) { setInter(true); return; }
   if (cursor.x < 0) { setInter(false); return; }
   const el = document.elementFromPoint(cursor.x, cursor.y);
-  if (modalKind === 'board' && el?.closest('.mikkang-overview')) { setInter(true); return; }
+  if (modalKind === 'board' && el?.closest('.peekit-overview')) { setInter(true); return; }
   setInter(!!(el && el.closest(HIT)));
 }
 
@@ -1340,7 +1340,7 @@ async function announcePetSchedule(now) {
     if (soon) {
       const minutes = Math.ceil((soon.at - now) / 60_000);
       line = voiceLine('scheduleSoon', { minutes, title: title(soon), deadline: soon.deadline },
-        `미깡! ‘${title(soon)}’${soon.deadline ? ' 마감' : ''}까지 ${minutes}분 남았어. 슬슬 준비해 볼까?`, speaker);
+        `피킷! ‘${title(soon)}’${soon.deadline ? ' 마감' : ''}까지 ${minutes}분 남았어. 슬슬 준비해 볼까?`, speaker);
     } else {
       const events = todayEvents().filter(({ e }) => e.allDay || e.at > now);
       const next = events[0]?.e;
@@ -2597,7 +2597,7 @@ function renderTrashBoard() {
         h('small', {}, secOf(note).name + ' · ' + fmtDate(new Date(removedAt)) + (note.photos.length ? ' · 사진 ' + note.photos.length + '장' : ''))),
       h('button', { class: 'btn', type: 'button', onclick: () => restoreNote(note.id) }, '복원')))
     : h('p', { class: 'overview-muted' }, '휴지통이 비어 있어요.'));
-  $('#modal').replaceChildren(h('section', { class: 'mikkang-overview', role: 'region', 'aria-label': '휴지통' },
+  $('#modal').replaceChildren(h('section', { class: 'peekit-overview', role: 'region', 'aria-label': '휴지통' },
     h('header', { class: 'overview-toolbar' }, h('h1', {}, '휴지통'), back,
       h('button', { class: 'overview-icon', type: 'button', 'aria-label': '닫기', onclick: closeBoard }, iel('x', 16))), list));
   updateHit();
@@ -2642,7 +2642,7 @@ function renderLetters() {
   const justOpened = letter && !letter.read;
   if (justOpened) { letter.read=true; save(); }
   const portrait = h('div',{class:'letter-portrait', 'aria-hidden':'true', html:C.charHTML(id,S.settings.customChar)});
-  $('#modal').replaceChildren(h('section',{class:'mikkang-overview letter-desk','aria-label':'주간 편지'},
+  $('#modal').replaceChildren(h('section',{class:'peekit-overview letter-desk','aria-label':'주간 편지'},
     h('header',{class:'overview-toolbar'},h('h1',{},name+'의 주간 편지'),h('small',{},weekday+'요일 '+S.settings.letterTime),
       h('button',{class:'overview-icon',type:'button','aria-label':'편지 닫기',onclick:() => {letterView=false;renderBoard();}},iel('x',18))),
     h('div',{class:'letter-layout'},h('aside',{class:'letter-sender','data-author':id},
@@ -2762,7 +2762,7 @@ function renderBoard() {
     overviewEditing ? overviewLayoutEditor(layout) : null,
     visible.map(({ id }) => h('div', { class: 'overview-slot', 'data-widget-card': id }, cards[id])),
     !visible.length && !overviewEditing ? h('p', { class: 'overview-card overview-muted' }, '위젯 편집에서 표시할 항목을 고를 수 있어요.') : null);
-  const panel = h('div', { class: 'mikkang-overview', role: 'region', 'aria-label': '전체보기' },
+  const panel = h('div', { class: 'peekit-overview', role: 'region', 'aria-label': '전체보기' },
     h('header', { class: 'overview-toolbar' },
       h('h1', {}, '전체보기'), h('button',{class:'btn weekly-inbox',type:'button',onclick:openLetters}, S.letters.some(l=>!l.read) ? '✉ 새 편지' : '✉ 편지함'), h('time', { datetime: P.isoLocal(today).slice(0, 10) }, fmtDate(today)),
 
@@ -2946,7 +2946,7 @@ function placeBookmarkPet() {
   const tab = $('.overview-tab');
   const species = clickedPerchSpecies || petIdFor(S.settings.character) || activePetId;
   if (modalKind === 'board' || modalKind === 'settings' && dashboardPlacementKey !== undefined) {
-    const panel = modalKind === 'board' ? $('#modal .mikkang-overview') : null;
+    const panel = modalKind === 'board' ? $('#modal .peekit-overview') : null;
     const box = panel?.getBoundingClientRect();
     const target = { dashboard: true, silent: true, x: box?.left || 0, y: box?.top || 0, width: box?.width || 0, height: box?.height || 0 };
     const key = JSON.stringify([species, petPresent, target]);

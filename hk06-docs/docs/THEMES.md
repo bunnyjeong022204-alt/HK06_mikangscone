@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 기본 (세이지) | `src/design-system.css` | 팀 공통 |
 | 파스텔 | `src/themes/pastel/` | 진현주 |
-| 모노 스케치 · 다크 | `src/themes/mono-sketch/` | mikangscone |
+| 모노 스케치 · 다크 | `src/themes/mono-sketch/` | PeeKit |
 | 빈티지 크래프트 | `src/themes/vintage/` | 테마 미리보기 원본 제공 |
 
 ## 새 테마 추가하기
@@ -25,14 +25,14 @@
       { id: 'mustard', name: '머스터드', bg: '#f6d98a', tab: '#f0c95e', ink: '#4a3a12', tape: '#f4efe2' },
     ],
     paperShapes: ['square'],      // theme.css 의 [data-paper="…"] 와 짝
-    character: 'mikang',          // AI 비서 캐릭터 (src/characters.js 의 CHARS id, 직접 추가해도 됨)
-    petSpecies: 'mikkang',        // 데스크톱 펫 (pet/assets/species/<id>)
+    character: 'mono-cat',       // AI 비서 캐릭터 (src/characters.js 의 CHARS id, 직접 추가해도 됨)
+    petSpecies: 'mono-cat',       // 데스크톱 펫 (pet/assets/species/<id>)
   });
 })(typeof self !== 'undefined' ? self : this);
 ```
 
 3. `theme.css` — 모든 규칙을 `:root[data-theme-pack="retro"]` 아래에 써요. 그래야 다른 테마에 영향을 주지 않아요.
-   - 색은 `--mikkang-ink`, `--mikkang-paper`, `--mikkang-surface`, `--mikkang-line`, `--mikkang-action`, `--mikkang-sage-light` … 같은 토큰을 바꾸면 화면 전체에 적용돼요. 파스텔 테마의 `theme.css`를 참고하세요.
+   - 색은 `--peekit-ink`, `--peekit-paper`, `--peekit-surface`, `--peekit-line`, `--peekit-action`, `--peekit-sage-light` … 같은 토큰을 바꾸면 화면 전체에 적용돼요. 파스텔 테마의 `theme.css`를 참고하세요.
    - 글꼴은 `--f-ui`, `--f-display`, `--f-hand`를 바꿔요.
    - 메모지는 `.sheet.basic-note` (`--pc` 종이색, `--pi` 글자색, `--pt` 테이프색)와 `.sheet[data-paper="…"] .card`로 꾸며요.
 4. `src/index.html`에 두 줄을 더해요: `<link rel="stylesheet" href="themes/retro/theme.css">`, `<script src="themes/retro/theme.js"></script>` (`themes/themes.js` 다음).
@@ -41,7 +41,7 @@
 ## 캐릭터 · 데스크톱 펫
 
 - AI 비서 캐릭터는 `theme.js`에서 `Chars.CHARS.<id> = { name, color, svg: () => '…' }`로 추가할 수 있어요 (파스텔의 문어비서 참고). 눈은 `.c-eyes`, 입은 `.c-mouth`(`.c-smile`/`.c-open`)로 묶으면 깜빡임·말하기 움직임이 저절로 붙어요.
-- 데스크톱 펫은 `pet/assets/species/<id>/`에 `sprite.png`(384×384, 투명 배경)와 `species.json`(미깡이 것을 복사해서 `id`·`displayName`·`attribution`만 바꾸기)을 넣으면 돼요.
+- 데스크톱 펫은 `pet/assets/species/<id>/`에 `sprite.png`(384×384, 투명 배경)와 `species.json`(기존 펫 것을 복사해서 `id`·`displayName`·`attribution`만 바꾸기)을 넣으면 돼요.
 
 ## 글꼴 라이선스
 

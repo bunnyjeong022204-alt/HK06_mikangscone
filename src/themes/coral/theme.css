@@ -11,9 +11,9 @@
   --f-ui: "Gowun Dodum", "Malgun Gothic", sans-serif;
   --f-display: var(--f-ui);
   --f-hand: var(--f-ui);
-  --mikkang-ink:#294855; --mikkang-muted:#526e7c; --mikkang-paper:#edf7fb;
-  --mikkang-surface:#f8fcff; --mikkang-line:#c3dce7; --mikkang-action:#386983;
-  --mikkang-sage:#9dc9da; --mikkang-sage-light:#deeff6; --glass:#f5fbfffa;
+  --peekit-ink:#294855; --peekit-muted:#526e7c; --peekit-paper:#edf7fb;
+  --peekit-surface:#f8fcff; --peekit-line:#c3dce7; --peekit-action:#386983;
+  --peekit-sage:#9dc9da; --peekit-sage-light:#deeff6; --glass:#f5fbfffa;
   --cherry:#a34f47;
 }
 [data-theme-pack="coral"] #stage #dock .shelf-group .tab.sec {
@@ -75,10 +75,10 @@
   --reef-peach:#ffc6ad;
   --reef-foam:#def2ef;
   --reef-pearl:#fffaf2;
-  --mikkang-action:#99483e;
-  --mikkang-muted:#526e70;
+  --peekit-action:#99483e;
+  --peekit-muted:#526e70;
 }
-[data-theme-pack="coral"] .mikkang-overview {
+[data-theme-pack="coral"] .peekit-overview {
   background:linear-gradient(155deg,#d6efed,#edf6f1 65%,#fbe1cf);
   border-color:#9ecac6; border-radius:20px;
 }
@@ -103,8 +103,8 @@
 [data-theme-pack="coral"] .upcoming-day { font-family:var(--f-ui); }
 [data-theme-pack="coral"] .upcoming-dot { background:var(--reef-coral); }
 [data-theme-pack="coral"] .upcoming-event-dot { border-color:var(--reef-coral); }
-[data-theme-pack="coral"] .mikkang-overview .bgroup { border-top:1px dashed #dab4a6; padding-top:8px; }
-[data-theme-pack="coral"] .mikkang-overview .bgroup h3 { color:#834637; }
+[data-theme-pack="coral"] .peekit-overview .bgroup { border-top:1px dashed #dab4a6; padding-top:8px; }
+[data-theme-pack="coral"] .peekit-overview .bgroup h3 { color:#834637; }
 [data-theme-pack="coral"] .letter-sender { background:#dceeea; border-color:#9cc6c1; }
 [data-theme-pack="coral"] .letter-paper { background:var(--reef-pearl); border-color:#d9b49c; }
 [data-theme-pack="coral"] .shelf-list { background:var(--reef-pearl); border-color:#c7a49b; }

@@ -33,9 +33,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $env:MIKKANG_USER_DATA = Join-Path $env:RUNNER_TEMP 'mikang-portable-smoke'
-          New-Item -ItemType Directory -Path $env:MIKKANG_USER_DATA | Out-Null
-          $state = Join-Path $env:MIKKANG_USER_DATA 'data.json'
+          $env:PEEKIT_USER_DATA = Join-Path $env:RUNNER_TEMP 'peekit-portable-smoke'
+          New-Item -ItemType Directory -Path $env:PEEKIT_USER_DATA | Out-Null
+          $state = Join-Path $env:PEEKIT_USER_DATA 'data.json'
           '{"notes":[],"settings":{"launchAtLogin":false}}' | Set-Content -LiteralPath $state
           $exe = (Resolve-Path -LiteralPath 'dist/PeeKit-Windows.exe').Path
           $env:Path = "$env:SystemRoot\System32;$env:SystemRoot\System32\WindowsPowerShell\v1.0;$env:SystemRoot"
@@ -115,10 +115,10 @@ jobs:
           intel=("$artifacts"/PeeKit-macOS/*-mac-x64.dmg)
           test "${#arm64[@]}" -eq 1 && test -s "${arm64[0]}"
           test "${#intel[@]}" -eq 1 && test -s "${intel[0]}"
-          cp "$artifacts/PeeKit-Windows/PeeKit-Windows.exe" MikangMemo-Windows.exe
-          cp "${arm64[0]}" MikangMemo-macOS-AppleSilicon.dmg
-          cp "${intel[0]}" MikangMemo-macOS-Intel.dmg
-          git add -- MikangMemo-Windows.exe MikangMemo-macOS-AppleSilicon.dmg MikangMemo-macOS-Intel.dmg
+          cp "$artifacts/PeeKit-Windows/PeeKit-Windows.exe" PeeKit-Windows.exe
+          cp "${arm64[0]}" PeeKit-macOS-AppleSilicon.dmg
+          cp "${intel[0]}" PeeKit-macOS-Intel.dmg
+          git add -- PeeKit-Windows.exe PeeKit-macOS-AppleSilicon.dmg PeeKit-macOS-Intel.dmg
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Sync desktop downloads for ${GITHUB_SHA:0:7}"
 

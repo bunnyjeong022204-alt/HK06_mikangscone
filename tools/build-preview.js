@@ -1,5 +1,5 @@
 // 웹 미리보기 만들기: 데스크톱 앱과 같은 화면 코드(src/)를 "실제 컴퓨터 화면" 예시 안에 넣어 한 장의 HTML로 묶는다.
-//   node tools/build-preview.js [출력 경로]   (기본: preview/mikang-preview.html)
+//   node tools/build-preview.js [출력 경로]   (기본: preview/peekit-preview.html)
 // 데스크톱 앱의 window.api(운영체제 기능)를 브라우저용으로 바꿔 끼운다:
 //   - 맨 앞 앱 감지 → 예시 화면에서 브라우저 창을 누르면 "웹 사용 중", 바탕화면을 누르면 "바탕화면"
 //   - 화면 끝 감지 → 예시 화면의 왼쪽·오른쪽 끝 띠에 마우스를 대면
@@ -11,7 +11,7 @@ const R = (p) => fs.readFileSync(path.join(ROOT, 'src', p), 'utf8');
 const args = process.argv.slice(2);
 const themeArg = args.indexOf('--theme');
 const startTheme = themeArg >= 0 ? args.splice(themeArg, 2)[1] : '';   // 예: --theme pastel → 처음부터 그 테마로
-const out = args[0] || path.join(ROOT, 'preview', 'mikang-preview.html');
+const out = args[0] || path.join(ROOT, 'preview', 'peekit-preview.html');
 
 const html = R('index.html');
 let stage = html.slice(html.indexOf('<div class="stage side-right" id="stage">'), html.indexOf('<script src="parse.js">'));
@@ -41,7 +41,7 @@ const ICON = {
   start: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8.2" height="8.2" rx="1.5" fill="#3b8be8"/><rect x="12.8" y="3" width="8.2" height="8.2" rx="1.5" fill="#3b8be8"/><rect x="3" y="12.8" width="8.2" height="8.2" rx="1.5" fill="#3b8be8"/><rect x="12.8" y="12.8" width="8.2" height="8.2" rx="1.5" fill="#3b8be8"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
   files: '<svg viewBox="0 0 24 24"><path d="M2.5 6.5a2 2 0 0 1 2-2h5l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#f2b636"/><path d="M2.5 9.5h19v8a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#ffd25c"/></svg>',
-  mikang: '<svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5" fill="#f7a23f"/><path d="M13 5.5c1.5-2.5 5-2.6 6-1.4-1.4 2-4.3 2.6-6 1.4z" fill="#86b04a"/><circle cx="9.3" cy="14" r="1.1" fill="#5a2e0e"/><circle cx="14.7" cy="14" r="1.1" fill="#5a2e0e"/></svg>',
+  peekit: '<svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8.5" fill="#f7a23f"/><path d="M13 5.5c1.5-2.5 5-2.6 6-1.4-1.4 2-4.3 2.6-6 1.4z" fill="#86b04a"/><circle cx="9.3" cy="14" r="1.1" fill="#5a2e0e"/><circle cx="14.7" cy="14" r="1.1" fill="#5a2e0e"/></svg>',
   wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.7 16a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19.2" r="1.1" fill="currentColor"/></svg>',
   sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
 };
@@ -100,7 +100,7 @@ const DESKTOP = `
      <div class="tsearch">${ICON.search}<span>검색</span></div>
      <button type="button" class="tbi on" id="tbBrowser" aria-label="웹 브라우저">${ICON.globe}</button>
      <button type="button" class="tbi" aria-label="파일 탐색기">${ICON.files}</button>
-     <button type="button" class="tbi" id="tbMemo" aria-label="PeeKit 책갈피 펼치기">${ICON.mikang}</button>
+     <button type="button" class="tbi" id="tbMemo" aria-label="PeeKit 책갈피 펼치기">${ICON.peekit}</button>
    </div>
    <div class="tray"><span class="ime">한</span><span class="ti">${ICON.wifi}</span><span class="ti">${ICON.sound}</span><div class="clock"><span id="tClock">--:--</span><span id="tDate">----</span></div></div>
  </footer>
@@ -112,7 +112,7 @@ const SHIM = `
   var L = {cursor:[],fg:[],display:[],cmd:[],open:[],blur:[]};
   var on = function(k){ return function(fn){ L[k].push(fn); return function(){}; }; };
   var emit = function(k,v){ L[k].forEach(function(f){ try { f(v); } catch(e) { console.error(e); } }); };
-  var KEY = 'mikang-preview-v2';
+  var KEY = 'peekit-preview-v2';
   var hasClaude = !!(window.claude && typeof window.claude.use === 'function');
   var pSample = hasClaude ? window.claude.use('sample').catch(function(){ return null; }) : Promise.resolve(null);
   var WD = ['일','월','화','수','목','금','토'];

@@ -21,7 +21,7 @@
   root.Chars.ORDER.unshift('mono-cat');
 
   const shared = {
-    author: 'mikangscone',
+    author: 'PeeKit',
     character: 'mono-cat',
     petSpecies: 'mono-cat',
     paperShapes: ['tape-curl', 'binder-clip', 'washi-tilt', 'black-clip-stack', 'paperclip-stack', 'stripe-tag'],

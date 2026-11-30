@@ -10,17 +10,17 @@
   --f-ui: 'Busan Dandi Myeongjo', serif;
   --f-display: var(--f-ui);
   --f-hand: var(--f-ui);
-  --mikkang-ink: #3e3427;
-  --mikkang-muted: #6e5e4c;
-  --mikkang-paper: #f2ead9;
-  --mikkang-surface: #f9f0dd;
-  --mikkang-line: #cbb999;
-  --mikkang-sage: #758162;
-  --mikkang-action: #5d6b4d;
-  --mikkang-sage-light: #dbe0c7;
-  --mikkang-yellow: #e9d6a9;
-  --mikkang-pink: #e1c2ab;
-  --mikkang-blue: #d4d8c2;
+  --peekit-ink: #3e3427;
+  --peekit-muted: #6e5e4c;
+  --peekit-paper: #f2ead9;
+  --peekit-surface: #f9f0dd;
+  --peekit-line: #cbb999;
+  --peekit-sage: #758162;
+  --peekit-action: #5d6b4d;
+  --peekit-sage-light: #dbe0c7;
+  --peekit-yellow: #e9d6a9;
+  --peekit-pink: #e1c2ab;
+  --peekit-blue: #d4d8c2;
   --glass: #f8f3e7f0;
   --cherry: #a85035;
   --section-green: #dbe0c7;
@@ -43,10 +43,10 @@
 :root[data-theme-pack="vintage"] .tab { box-shadow: 0 4px 10px #2f231547, inset 0 -2px 0 #45311c1a; }
 :root[data-theme-pack="vintage"] :is(.bar, .bubble, .toast, .pal) { background: #f7efdef0; }
 :root[data-theme-pack="vintage"] :is(.overview-card, .upcoming-card) {
-  border-radius: var(--mikkang-radius);
+  border-radius: var(--peekit-radius);
   background-color: #f2ead6;
   background-image: repeating-linear-gradient(0deg, transparent 0 25px, #83694c1a 26px, transparent 27px);
-  box-shadow: var(--mikkang-shadow);
+  box-shadow: var(--peekit-shadow);
 }
 :root[data-theme-pack="vintage"] .overview-assistant { background-color: #dbe0c7; }
 :root[data-theme-pack="vintage"] .overview-avatar { border: 0; background: transparent; }
