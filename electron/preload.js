@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('api', {
   setKey: (name, value) => ipcRenderer.invoke('keys:set', name, value),
   testKey: (name) => ipcRenderer.invoke('keys:test', name),
   mergeCandidates: notes => ipcRenderer.invoke('ai:merge-candidates', notes),
+  track: (name, pet) => ipcRenderer.send('analytics:track', name, pet),
   organize: (payload) => ipcRenderer.invoke('ai:organize', payload),
   summarize: (payload) => ipcRenderer.invoke('ai:summarize', payload),
   searchNotes: (payload) => ipcRenderer.invoke('ai:search-notes', payload),

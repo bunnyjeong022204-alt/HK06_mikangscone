@@ -8,6 +8,7 @@ const {
 } = require('electron');
 const store = require('./store');
 const hostedAI = require('./hosted-ai');
+const analytics = require('./analytics');
 const ai = require('./ai');
 const { watchForeground } = require('./foreground');
 const { getWeather } = require('./weather');
@@ -281,6 +282,7 @@ ipcMain.on('pet:perch', (event, id, anchor) => {
 overlayOn('app:quit', () => app.quit());
 ipcMain.on('settings:apply', (event, s) => {
   if (!s || typeof s !== 'object' || !fromOverlay(event)) return;
+  if (typeof s.analytics === 'boolean') analytics.setEnabled(s.analytics);
   if (typeof s.petGuides === 'boolean') {
     petGuides = s.petGuides;
     if (tray && !Array.isArray(s.overviewCards)) buildTrayMenu();
@@ -405,7 +407,11 @@ overlayHandle('weather:get', async (_e, city) => {
 });
 overlayHandle('keys:test', (_e, name) => name === 'kma' ? getWeather('서울') : name === 'openai' ? openAIRequest('/status') : name === 'hosted' ? hostedAI.request('/status', store.getKey(name)) : ai.testKey(store.getKey('anthropic')));
 overlayHandle('ai:merge-candidates', (_e, notes) => openAIRequest('/merge-candidates', { notes }));
-overlayHandle('ai:organize', async (_e, payload) => {
+overlayOn('analytics:track', (_e, name, pet) => {
+  if (name === 'note_create') analytics.track(name);
+  else if (name === 'pet_select' && typeof pet === 'string') analytics.track(name, { pet });
+});
+async function organize(payload) {
   if (!payload || typeof payload !== 'object') return { ok: false, reason: 'error', error: '메모 형식을 확인해 주세요.' };
   const code = store.getKey('hosted');
   if (hostedAI.direct ? hostedAI.direct.status().openai : store.getKey('openai') || code) return openAIRequest('/organize', payload);
@@ -414,6 +420,11 @@ overlayHandle('ai:organize', async (_e, payload) => {
   if (!key) return { ok: false, reason: 'nokey' };
   try { return { ok: true, result: await ai.organize(key, payload) }; }
   catch (e) { return { ok: false, reason: 'error', error: ai.describeError(e) }; }
+}
+overlayHandle('ai:organize', async (_e, payload) => {
+  const result = await organize(payload);
+  if (result.reason !== 'nokey') analytics.track('ai_organize', { kind: payload?.kind, result: result.ok ? 'ok' : 'fail' });
+  return result;
 });
 
 /* ───────── 시작 ───────── */
@@ -424,6 +435,7 @@ app.on('second-instance', (_event, args) => {
 });
 app.whenReady().then(() => {
   if (!HAS_LOCK) return;
+  analytics.track('app_open');
   if (IS_MAC && app.dock) app.dock.hide(); // 독 아이콘 없이 상주 (메뉴 막대 아이콘으로 조작)
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(['notifications', 'clipboard-sanitized-write'].includes(perm)));
   session.defaultSession.setPermissionCheckHandler((_wc, perm) => ['notifications'].includes(perm));

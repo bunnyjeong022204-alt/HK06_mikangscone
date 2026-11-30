@@ -1,5 +1,6 @@
 const { weatherService } = require('./kma');
 const { calendarRoute } = require('./calendar-auth');
+const { ga4Route } = require('./ga4');
 const http = require('node:http');
 const { openLedger, cost, month } = require('./ledger');
 const { buildRequest, readResult, mergeRequest } = require('../electron/ai');
@@ -51,15 +52,17 @@ function rateLimiter(limit = 30, windowMs = 60_000, now = Date.now) {
 }
 function service(ledger, key, provider = fetch, allowOpenRoute = rateLimiter()) {
   const weather = weatherService(process.env.KMA_SERVICE_KEY, provider);
+  const track = ga4Route(process.env.GA4_MEASUREMENT_ID || 'G-XZEL37KY5R', process.env.GA4_API_SECRET, provider);
   return http.createServer(async (req, res) => {
     function send(status, data) {
       res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(data));
     }
     try {
-      const open = req.url.startsWith('/calendar/') || (req.method === 'GET' && req.url.startsWith('/weather?'));
+      const open = req.url.startsWith('/calendar/') || req.url === '/track' || (req.method === 'GET' && req.url.startsWith('/weather?'));
       if (open && !allowOpenRoute(req)) throw invalid(429, '요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.');
       if (req.url.startsWith('/calendar/')) return await calendarRoute(req, send, provider);
+      if (req.url === '/track') return await track(req, send);
       if (req.method === 'GET' && req.url.startsWith('/weather?')) {
         const city = new URL(req.url,'http://localhost').searchParams.get('city');
         const result = await weather(city);

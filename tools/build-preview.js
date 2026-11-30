@@ -131,7 +131,7 @@ const SHIM = `
   window.api = {
     loadState: async function(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch(e){ return null; } },
     saveState: async function(s){ try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch(e){ return false; } },
-    setInteractive: function(){}, focus: function(){}, release: function(){}, openData: function(){}, quit: function(){}, applySettings: function(){},
+    setInteractive: function(){}, focus: function(){}, release: function(){}, openData: function(){}, quit: function(){}, applySettings: function(){}, track: function(){},
     notify: function(){},
     info: async function(){ return {platform:'web', demo:true, proPreview:true, args:[]}; },
     keyStatus: async function(){ return {anthropic: !!(await pSample), builtin: true}; },

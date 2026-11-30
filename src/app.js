@@ -111,6 +111,7 @@ function applyPetMenuSelection(petId) {
     || (petId === S.settings.customPetId && 'custom');
   if (!id) return;
   selectCharacter(id);
+  api.track('pet_select', C.CHARS[id]?.petId || id);
   save();
   if (modalKind === 'settings') void openSettings();
 }
@@ -180,7 +181,7 @@ const DEFAULTS = {
   character: C.defaultId, petName: '', customChar: '', side: 'right',
   modeOverride: 'auto', peek: true, peekDelay: 1000,
   autoOrganize: true, preDeadline: 60, preNormal: 10, morningBrief: true, petScheduleBrief: true, petNoteChatter: 'local', petGuides: true,
-  launchAtLogin: true, weatherCity: '서울', themePack: window.__defaultThemePack || 'basic',
+  launchAtLogin: true, analytics: true, weatherCity: '서울', themePack: window.__defaultThemePack || 'basic',
   letterDay: 5, letterTime: '17:00', petSize: 72, petVolume: 90, noteFontSize: 15, proPreview: false,
 };
 let S = null, saveT = 0;
@@ -656,6 +657,7 @@ function blankNote(sectionId) {
 function newNote(focus = true, sectionId) {
   const n = blankNote(sectionId);
   S.notes.unshift(n); save(); openNote(n.id);
+  api.track('note_create');
   if (focus) setTimeout(() => { const t = $('#sheet .body'); t && t.focus(); }, 80);
   return n;
 }
@@ -1844,13 +1846,14 @@ async function openSettings() {
         maker = null;
       }
       selectCharacter(id);
+      api.track('pet_select', C.CHARS[id]?.petId || id);
       save();
     } finally {
       characterBusy = false;
       render();
     }
   };
-  const settingLabels = { side: '책갈피 위치', modeOverride: '표시 방식', peek: '가장자리 미리보기', peekDelay: '미리보기 속도', petSize: '펫 크기', petVolume: '펫 효과음', noteFontSize: '메모 글자 크기', proPreview: 'Pro 미리보기', autoOrganize: '메모를 접으면 자동 정리', preDeadline: '마감 미리 알림', preNormal: '일정 미리 알림', morningBrief: '아침 브리핑', petScheduleBrief: '펫 일정 안내', petNoteChatter: '메모 이야기', petGuides: '펫 기능 설명', launchAtLogin: '컴퓨터 켤 때 실행' };
+  const settingLabels = { side: '책갈피 위치', modeOverride: '표시 방식', peek: '가장자리 미리보기', peekDelay: '미리보기 속도', petSize: '펫 크기', petVolume: '펫 효과음', noteFontSize: '메모 글자 크기', proPreview: 'Pro 미리보기', autoOrganize: '메모를 접으면 자동 정리', preDeadline: '마감 미리 알림', preNormal: '일정 미리 알림', morningBrief: '아침 브리핑', petScheduleBrief: '펫 일정 안내', petNoteChatter: '메모 이야기', petGuides: '펫 기능 설명', launchAtLogin: '컴퓨터 켤 때 실행', analytics: '사용 통계 보내기' };
   const settingControl = (key, opts, after) => {
     const label = settingLabels[key];
     const update = value => { st[key] = value; save(); after?.(); };
@@ -1895,7 +1898,7 @@ async function openSettings() {
     if (characterBusy) return;
     for (const key of [...Object.keys(settingLabels), 'petName', 'weatherCity', 'letterDay', 'letterTime']) st[key] = DEFAULTS[key];
     dockFolded = false;
-    applyNoteFont(); api.applySettings({ ...memoFeatureSettings(), petGuides: st.petGuides, petSize: st.petSize, petVolume: st.petVolume, launchAtLogin: st.launchAtLogin, modeOverride: st.modeOverride, proPreview: st.proPreview });
+    applyNoteFont(); api.applySettings({ ...memoFeatureSettings(), petGuides: st.petGuides, petSize: st.petSize, petVolume: st.petVolume, launchAtLogin: st.launchAtLogin, analytics: st.analytics, modeOverride: st.modeOverride, proPreview: st.proPreview });
     applySide(); applyMode(); queuePerch();
     renderTabs();
     refreshOpenCards();
@@ -2065,6 +2068,8 @@ async function openSettings() {
         h('p', { class: 'note' }, keys.direct ? '직접 테스트에서는 운영 서버의 사용자별 월 한도가 적용되지 않아요.' : '키를 저장하면 연결을 확인해요.')],
       h('h4', {}, '기타'),
       h('div', { class: 'row' }, h('label', { style: 'min-width:96px' }, '컴퓨터 켤 때 실행'), settingControl('launchAtLogin', [[true, '켜기'], [false, '끄기']], () => api.applySettings({ launchAtLogin: st.launchAtLogin }))),
+      h('div', { class: 'row' }, h('label', { style: 'min-width:96px' }, '사용 통계 보내기'), settingControl('analytics', [[true, '켜기'], [false, '끄기']], () => api.applySettings({ analytics: st.analytics }))),
+      h('p', { class: 'note' }, '앱 실행, 새 메모, AI 정리, 펫 변경 횟수만 익명으로 보내요. 메모 내용은 보내지 않아요.'),
       h('div', { class: 'row' },
         h('button', { class: 'btn', type: 'button', onclick: () => api.openData() }, '데이터 폴더 열기'),
         h('button', { class: 'btn', type: 'button', onclick: () => api.quit() }, '앱 종료')),
@@ -3140,7 +3145,7 @@ async function boot() {
   keys = await api.keyStatus().catch(() => keys);
   if (!Number.isInteger(S.settings.petVolume) || S.settings.petVolume < 0 || S.settings.petVolume > 100) S.settings.petVolume = DEFAULTS.petVolume;
   if (![56, 64, 72, 80, 88, 96, 112, 128].includes(S.settings.petSize)) S.settings.petSize = 72;
-  api.applySettings({ ...memoFeatureSettings(), petGuides: S.settings.petGuides, petSize: S.settings.petSize, petVolume: S.settings.petVolume, launchAtLogin: S.settings.launchAtLogin, modeOverride: S.settings.modeOverride, proPreview: S.settings.proPreview });
+  api.applySettings({ ...memoFeatureSettings(), petGuides: S.settings.petGuides, petSize: S.settings.petSize, petVolume: S.settings.petVolume, launchAtLogin: S.settings.launchAtLogin, analytics: S.settings.analytics, modeOverride: S.settings.modeOverride, proPreview: S.settings.proPreview });
   applyNoteFont();
   const today = new Date();
   document.documentElement.classList.toggle('memoring-holiday', today.getMonth() === 11 && [24, 25].includes(today.getDate()));
