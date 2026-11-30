@@ -1,7 +1,7 @@
 {
   "name": "mikang-bookmark-memo",
   "productName": "PeeKit",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "바탕화면 책갈피 메모 + AI 비서 캐릭터 (Electron, Windows/macOS)",
   "main": "electron/main.js",
   "license": "MIT",
@@ -34,7 +34,7 @@
     "vitest": "^5.1.1"
   },
   "build": {
-    "buildVersion": "0.3.1",
+    "buildVersion": "0.3.2",
     "buildNumber": "1",
     "appId": "com.mikangscone.bookmarkmemo",
     "productName": "PeeKit",
@@ -65,7 +65,7 @@
       }
     ],
     "mac": {
-      "bundleShortVersion": "0.3.1",
+      "bundleShortVersion": "0.3.2",
       "category": "public.app-category.productivity",
       "target": [
         {
