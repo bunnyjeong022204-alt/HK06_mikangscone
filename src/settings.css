@@ -186,3 +186,17 @@
 #stage #bookmark-pet[data-species="basic-memoring"] { background-image:var(--wall-portrait); }
 #stage .trash-ready .k { color:#8e2926; background:#fff0e9; border-radius:3px; font-weight:700; white-space:nowrap; }
 #stage #dock .shelf-group .sub.trash-ready .k { text-overflow:clip; }
+
+/* Content-matched stationery for both memo editors. */
+#stage .sheet[data-matched-paper] .card {
+  background: var(--pc); color: var(--pi); border-radius: var(--matched-radius);
+  border: 1px solid var(--pt);
+}
+#stage .sheet[data-matched-paper] .card :is(.backing,.paper,.clip,.orn) { display:none; }
+#stage .sheet[data-matched-paper] .card .content,
+#stage .sheet[data-matched-paper] .note-writing,
+#stage .sheet[data-matched-paper] .basic-editor { background:transparent; color:var(--pi); }
+#stage .sheet[data-matched-paper] .basic-note-head { background:var(--pc); color:var(--pi); border-bottom:2px solid var(--pt); }
+.sheet .match-paper { display:inline-flex; align-items:center; gap:4px; font-size:12px; white-space:nowrap; cursor:pointer; }
+.sheet .match-paper input { margin:0; }
+.sheet .ttlrow:has(.match-paper) { flex-wrap:wrap; }

@@ -20,6 +20,7 @@ export const IPC = {
   PET_MENU_ACTION: 'pet:menuAction',
   PET_DISMISSED: 'pet:dismissed',
   VOLUME_CHANGED: 'pet:volume',
+  BOOKMARK_SIDE: 'pet:bookmarkSide',
   SIZE_CHANGED: 'pet:size',
   DROP_CONTENT: 'pet:dropContent',
   PERCHED: 'pet:perched',
@@ -72,6 +73,7 @@ export interface PetAPI {
   noteChatter(id: string): Promise<string>;
   ready(): void;
   onVolumeChanged(callback: (percent: number) => void): void;
+  onBookmarkSide(callback: (side: 'left' | 'right') => void): void;
   onSizeChanged(callback: (size: number) => void): void;
   onSceneCommand(callback: (command: SceneCommand) => void): void;
   getPetMenuSpecies(): Promise<PetMenuSpecies[]>;

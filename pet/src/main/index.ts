@@ -95,6 +95,7 @@ export function startPet(notifyVisibilityChange: () => void, openBookmarks: (anc
   let guidesEnabled = true;
   let featureTips: import('../shared/ipcContract').FeatureTip[] = [];
   let rendererReady = false;
+  let bookmarkSide: 'left' | 'right' = 'right';
   let petSize = 72;
   let petVolume = 90;
   let perchedId: string | null = null;
@@ -182,6 +183,7 @@ export function startPet(notifyVisibilityChange: () => void, openBookmarks: (anc
     window.webContents.send(IPC.FEATURE_TIPS, featureTips, guidesEnabled);
     const origin = window.getBounds();
     window.webContents.send(IPC.PERCHED, perchedId, dashboardTarget && { ...dashboardTarget, x: dashboardTarget.x - origin.x, y: dashboardTarget.y - origin.y });
+    window.webContents.send(IPC.BOOKMARK_SIDE, bookmarkSide);
     window.webContents.send(IPC.SIZE_CHANGED, petSize);
     window.webContents.send(IPC.VOLUME_CHANGED, petVolume);
     publish(scene);
@@ -215,6 +217,10 @@ export function startPet(notifyVisibilityChange: () => void, openBookmarks: (anc
       if (!Number.isInteger(percent) || percent < 0 || percent > 100 || petVolume === percent) return;
       petVolume = percent;
       if (rendererReady && !window.isDestroyed()) window.webContents.send(IPC.VOLUME_CHANGED, percent);
+    },
+    setBookmarkSide(side: 'left' | 'right') {
+      bookmarkSide = side;
+      if (rendererReady && !window.isDestroyed()) window.webContents.send(IPC.BOOKMARK_SIDE, side);
     },
     setSize(size: number) {
       if (![56, 64, 72, 80, 88, 96, 112, 128].includes(size) || petSize === size) return;

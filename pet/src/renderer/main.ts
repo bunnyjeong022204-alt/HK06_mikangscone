@@ -283,6 +283,8 @@ async function main(): Promise<void> {
     fishingPose = undefined;
     fishingRig = new FishingRig();
   }
+  let bookmarkSide: 'left' | 'right' = 'right';
+  window.petAPI.onBookmarkSide(side => { bookmarkSide = side; });
   let focusMode = localStorage.getItem('pet.focusMode') === 'on';
   let menuSpeaker: Companion | undefined;
   const focusLines: Record<string, string> = {
@@ -317,7 +319,10 @@ async function main(): Promise<void> {
         if (pet.focusSpeed === undefined || pet.paused || pet.flight || pet.cue ||
             held?.pet === pet || pet.species.id === perchedId || hop?.pet === pet) continue;
         const inward = petPosition(pet).x + petSize / 2 >= bounds.width / 2 ? -1 : 1;
-        pet.behavior.resumeFromFocus(inward, pet.playbackKey === 'sit');
+        const seated = pet.playbackKey === 'sit';
+        const riseFromChair = seated && pet.species.id === 'vintage-teddy' && pet.animation.isFinished();
+        pet.behavior.resumeFromFocus(inward, seated && !riseFromChair);
+        if (riseFromChair) cue(pet, 'wake', performance.now(), inward);
       }
     }
     if (focusMode && guidesEnabled && menuSpeaker && pets.includes(menuSpeaker)) {
@@ -1032,7 +1037,7 @@ async function main(): Promise<void> {
       if (previousState !== 'sleep' && onFloor) cue(pet, 'doze', now, side);
       return;
     }
-    if (previousState === 'sleep') {
+    if (previousState === 'sleep' || (previousState === 'sit' && state === 'walk' && pet.species.id === 'vintage-teddy')) {
       cue(pet, 'wake', now, side);
       return;
     }
@@ -1315,10 +1320,11 @@ async function main(): Promise<void> {
       } else if (!pet.paused && rightPress?.pet !== pet && !fileDrag && playWithToy(pet, now, delta)) { /* Toy pose drives position while active. */ }
       else if (focusMode && !pet.paused && !fileDrag && held?.pet !== pet && rightPress?.pet !== pet && !pet.cue) {
         const spacing = Math.min(petSize * 0.82, Math.max(0, bounds.width - petSize - 24) / Math.max(1, pets.length - 1));
-        const target = floorX(bounds.width - petSize - 4 - pets.indexOf(pet) * spacing, petSize);
+        const inset = 4 + pets.indexOf(pet) * spacing;
+        const target = floorX(bookmarkSide === 'left' ? inset : bounds.width - petSize - inset, petSize);
         const gap = target - before.x;
         const stride = pet.species.behavior.walkSpeedPxPerSec;
-        const cruise = stride * 1.5;
+        const cruise = stride * 2;
         const acceleration = cruise * 3.5;
         const speed = Math.min(cruise, (pet.focusSpeed ?? 0) + acceleration * delta / 1000,
           Math.sqrt(2 * acceleration * Math.abs(gap)));
@@ -1359,6 +1365,7 @@ async function main(): Promise<void> {
       const playback = pet.cue?.key ?? (sideIdle ? 'sideIdle' : displayState);
       const def = pet.cue ? cueAnimation(pet.species, pet.cue, pet.facing) : sideIdle || animationFor(pet.species, displayState);
       if (!def) continue;
+      const teddySeat = pet.species.id === 'vintage-teddy' && (def === pet.species.animations.sit || def === pet.species.motions?.doze);
       const isMemoring = pet.species.id === 'basic-memoring';
       const pace = Math.min(1, Math.abs(dx) / Math.max(0.01, pet.species.behavior.walkSpeedPxPerSec * delta / 1000));
       const changedClip = pet.playbackKey !== playback;
@@ -1382,8 +1389,9 @@ async function main(): Promise<void> {
         if (pet.transition && turnSheet(pet.species.id) &&
             (pet.species.id !== 'block-dino' || !!from?.mirror !== (pet.facing >= 5))) {
           const { idle, walk } = pet.species.animations;
-          if ((old === walk && def === idle) || (old === idle && def === walk)) {
+          if ((old === walk && (def === idle || teddySeat)) || (old === idle && def === walk)) {
             pet.transition.duration = turnDuration;
+            if (teddySeat && pet.cue?.key === 'doze') pet.cue.end += turnDuration;
           }
         }
         pet.clip = def;
@@ -1393,7 +1401,7 @@ async function main(): Promise<void> {
       } else {
         const rate = pet.cue?.key === 'wallImpact' && pet.species.motions?.wallImpact
           ? 1000 * def.frameCount / def.fps / (pet.cue.end - pet.cue.start)
-          : focusPose === 'sit' ? 0
+          : focusPose === 'sit' ? (def.loop ? 0 : 1)
           : focusPose === 'walk' ? Math.abs(dx) / Math.max(0.01, pet.species.behavior.walkSpeedPxPerSec * delta / 1000)
           : held?.pet === pet && held.dragging ? 0.48 : playback === 'walk' ? pace : 1;
         const turningFrames = pet.transition?.duration === turnDuration && now - pet.transition.start < turnDuration;
@@ -1494,19 +1502,21 @@ async function main(): Promise<void> {
           if (!renderer.isReady(view) && age < 500) blend.start = now;
           const progress = (now - blend.start) / blend.duration;
           const bounds = def.bodyBounds?.[pet.animation.currentFrameIndex] ?? def.bodyBounds?.[0];
+          const teddySitting = teddySeat;
           const fitted = previous.bounds && bounds ? transitionPoses(previous.bounds, previous.pose, !!previous.mirror,
-            bounds, pose, !!mirror, petSize, scale, progress) : undefined;
+            bounds, pose, !!mirror, petSize, scale, progress, teddySitting) : undefined;
           const oldPose = fitted?.from ?? previous.pose;
           pet.pose = fitted?.to ?? pose;
           // Switch at matching geometry. Blending two faces here would show two pairs of eyes.
           const showPrevious = progress < .5;
-          const turnIn = previous.clip.sheet === clips.walk?.sheet && def === clips.idle;
+          const turnIn = previous.clip.sheet === clips.walk?.sheet && (def === clips.idle || teddySeat);
           const turnOut = previous.clip.sheet === clips.idle?.sheet && def === clips.walk;
           const painted = (turnIn || turnOut) && paintTurn(renderer, pet.species, turnIn, !!previous.mirror, !!mirror, progress, pos, scale, petSize);
           if (!painted && fitted) {
             if (showPrevious) renderer.render(previous.clip, previous.frame, pos, scale, undefined, oldPose, petSize, previous.mirror);
             else {
-              if (bounds) pet.pose = pet.sizing.apply(bounds, pet.pose, now, Math.min(100, 850 / def.fps),
+              if (teddySitting) pet.sizing.observe(bounds, pet.pose);
+              else if (bounds) pet.pose = pet.sizing.apply(bounds, pet.pose, now, Math.min(100, 850 / def.fps),
                 false, petSize - bounds[3] * scale);
               renderer.render(view, frame, pos, scale, undefined, pet.pose, petSize, mirror, 1, mouth);
             }

@@ -24,7 +24,7 @@ async function readMemo(req, merge) {
     return { notes: notes.map(({ title, text }) => ({ title, text })), images: [] };
   }
   if (!memo || typeof memo.text !== 'string' || typeof memo.title !== 'string' ||
-      !['memo', 'command'].includes(memo.kind) ||
+      !['memo', 'command', 'meeting'].includes(memo.kind) ||
       !Array.isArray(memo.sections) || !memo.sections.every(s => typeof s === 'string') ||
       !Array.isArray(memo.images) || memo.images.length > 4 ||
       !memo.images.every(s => typeof s === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s))) {

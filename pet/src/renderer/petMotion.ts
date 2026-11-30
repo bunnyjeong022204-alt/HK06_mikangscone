@@ -84,7 +84,7 @@ function footprint(bounds: BodyBounds, pose: SpritePose, mirror: boolean, size: 
 }
 
 export function transitionPoses(fromBounds: BodyBounds, fromPose: SpritePose | undefined, fromMirror: boolean,
-  toBounds: BodyBounds, toPose: SpritePose | undefined, toMirror: boolean, size: number, scale: number, progress: number) {
+  toBounds: BodyBounds, toPose: SpritePose | undefined, toMirror: boolean, size: number, scale: number, progress: number, keepSize = false) {
   const a = footprint(fromBounds, fromPose ?? upright, fromMirror, size, scale);
   const b = footprint(toBounds, toPose ?? upright, toMirror, size, scale);
   const t = progress * progress * (3 - 2 * progress);
@@ -93,8 +93,8 @@ export function transitionPoses(fromBounds: BodyBounds, fromPose: SpritePose | u
   const width = mix(a.width, b.width), height = mix(a.height, b.height);
   function fit(bounds: BodyBounds, pose: SpritePose, mirror: boolean, geometry: typeof a) {
     const limit = (n: number) => Math.max(.76, Math.min(1.32, n));
-    const result = { ...pose, scaleX: pose.scaleX * limit(width / geometry.width),
-      scaleY: pose.scaleY * limit(height / geometry.height) };
+    const result = { ...pose, scaleX: keepSize ? pose.scaleX : pose.scaleX * limit(width / geometry.width),
+      scaleY: keepSize ? pose.scaleY : pose.scaleY * limit(height / geometry.height) };
     const foot = footprint(bounds, result, mirror, size, scale);
     result.shiftX = (pose.shiftX ?? 0) + (mirror ? -1 : 1) * (x - foot.x);
     result.lift += foot.y - y;
@@ -225,7 +225,9 @@ export function poseFor(cue: MotionCue, now: number, species: SpeciesConfig): Sp
     case 'ouch': return { ...pose, tilt: side * 0.13 * pulse, scaleY: 1 - pulse * 0.19 };
     case 'recover': return { ...pose, tilt: Math.sin(p * Math.PI * (personality === 'relaxed' ? 6 : 3)) * pulse * 0.17 };
     case 'wake': return { ...pose, scaleY: 1 + pulse * 0.065, scaleX: 1 - pulse * 0.025, tilt: Math.sin(p * Math.PI * 2) * 0.04 };
-    case 'doze': return { ...pose, tilt: side * Math.sin(p * Math.PI * 2) ** 2 * 0.055, scaleY: 1 - 0.045 * pulse };
+    case 'doze':
+      if (species.id === 'vintage-teddy') return pose;
+      return { ...pose, tilt: side * Math.sin(p * Math.PI * 2) ** 2 * 0.055, scaleY: 1 - 0.045 * pulse };
     case 'curious': return { ...pose, tilt: side * pulse * 0.18, scaleY: 1 - pulse * 0.05 };
     case 'peek': return { ...pose, wall: side, tilt: side * pulse * 0.21, scaleY: 1 - pulse * 0.1 };
     case 'slip': return { ...pose, wall: side, tilt: -side * pulse * 0.23, scaleY: 1 + pulse * 0.08 };

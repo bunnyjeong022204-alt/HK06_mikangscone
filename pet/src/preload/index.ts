@@ -12,6 +12,7 @@ import {
 const petAPI: PetAPI = {
   onFeatureTips(callback) { ipcRenderer.on(IPC.FEATURE_TIPS, (_event, tips, enabled) => callback(tips, enabled)); },
   onVolumeChanged(callback) { ipcRenderer.on(IPC.VOLUME_CHANGED, (_event, percent: number) => callback(percent)); },
+  onBookmarkSide(callback) { ipcRenderer.on(IPC.BOOKMARK_SIDE, (_event, side) => callback(side)); },
   onSizeChanged(callback) { ipcRenderer.on(IPC.SIZE_CHANGED, (_event, size: number) => callback(size)); },
   noteChatter(id) { return ipcRenderer.invoke('pet:note-chatter', id); },
   ready() { ipcRenderer.send(IPC.RENDERER_READY); },

@@ -740,3 +740,9 @@
 .calendar-month .upcoming-day { min-height:32px; padding:2px; gap:1px; }
 .calendar-weekday { text-align:center; }
 .calendar-count { margin:10px 0 4px; font-weight:600; }
+
+.basic-format .basic-photo.fp:focus-within { outline: none; }
+.basic-format .basic-photo.fp:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 1px;
+}
