@@ -2,9 +2,9 @@
 
 바탕화면 가장자리에 책갈피처럼 붙어 있는 메모지 + AI 비서 캐릭터. Windows와 macOS에서 동작하는 Electron 앱입니다.
 
-**[Windows 실행파일 바로 받기](https://github.com/forethinkfi/HK06_mikangscone/raw/refs/heads/main/MikangMemo-Windows.exe)** · Windows 64비트. 다운로드 폴더에서 약 196MB인 `MikangMemo-Windows.exe`를 더블클릭하면 설치 없이 실행돼요.
+**[Windows 실행파일 바로 받기](https://github.com/bunnyjeong022204-alt/HK06_mikangscone/raw/refs/heads/main/MikangMemo-Windows.exe)** · Windows 64비트. 다운로드 폴더에서 약 204MB인 `MikangMemo-Windows.exe`를 더블클릭하면 설치 없이 실행돼요.
 
-**macOS 다운로드** · [Apple Silicon (M 시리즈)](https://github.com/forethinkfi/HK06_mikangscone/raw/refs/heads/main/MikangMemo-macOS-AppleSilicon.dmg) · [Intel Mac](https://github.com/forethinkfi/HK06_mikangscone/raw/refs/heads/main/MikangMemo-macOS-Intel.dmg). `.dmg`를 열고 **PeeKit**를 응용 프로그램 폴더에 옮긴 뒤 실행하세요.
+**macOS 다운로드** · [Apple Silicon (M 시리즈)](https://github.com/bunnyjeong022204-alt/HK06_mikangscone/raw/refs/heads/main/MikangMemo-macOS-AppleSilicon.dmg) · [Intel Mac](https://github.com/bunnyjeong022204-alt/HK06_mikangscone/raw/refs/heads/main/MikangMemo-macOS-Intel.dmg). `.dmg`를 열고 **PeeKit**를 응용 프로그램 폴더에 옮긴 뒤 실행하세요.
 
 `main`의 앱 코드가 바뀌면 GitHub Actions가 세 파일을 다시 빌드하고 검증한 뒤 저장소 최상위 파일을 Git LFS로 갱신해요.
 
