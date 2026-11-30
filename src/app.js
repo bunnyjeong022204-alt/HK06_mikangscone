@@ -1227,7 +1227,7 @@ function tick() {
   void announcePetSchedule(now);
   if (dirty) { save(); renderTabs(); refreshAgenda(); }
 }
-/* 처음 실행: 펫이 사용법을 한 번 말해 주고, 예시 메모를 지울 수 있게 한다. */
+/* 처음 실행: 펫이 사용법을 한 번 말해 준다. */
 function welcomeFirstRun() {
   const speaker = activePetId || petIdFor(S.settings.character) || S.settings.character;
   const desktopPet = !!api.petScheduleSpeech && petPresent;
@@ -1244,17 +1244,6 @@ function welcomeFirstRun() {
   };
   setTimeout(() => speak(), 1500);
   nextPetBriefAt = Math.max(nextPetBriefAt, Date.now() + 60_000);   // 아침 브리핑과 겹치지 않게
-  toast({
-    title: '예시 메모 6개를 넣어 두었어요',
-    body: '둘러보기용이라 알람은 꺼져 있어요. 필요 없으면 한 번에 지울 수 있어요.',
-    actions: [
-      { label: '예시 메모 지우기', primary: true, run: () => {
-        trashNotes(S.notes.filter((n) => n.sample));   // 복원 버튼이 있는 안내도 함께 뜬다
-        refreshAgenda();
-      } },
-      { label: '둘러볼게요' },
-    ],
-  });
 }
 let nextPetBriefAt = 0;
 let petBriefPending = false;
@@ -2694,22 +2683,8 @@ function applySide() {
   if (bubble.open) placeBubble();
 }
 function seed() {
-  const mk = (theme, sectionId, text, x = {}) => {
-    const a = P.localAnalyze(text, x.title || '');
-    const n = { id: uid(), theme, sectionId, secManual: true, title: x.title || '', text, keyword: x.keyword || a.keyword, kwManual: false, summary: a.summary, events: [], photos: [], stickers: x.stickers || [], aiSource: 'local', createdAt: Date.now() - (x.age || 0), viewedAt: Date.now() - (x.age || 0), orgHash: '', sample: true };
-    // 예시 메모의 일정은 사용자의 진짜 일정이 아니므로 알람을 꺼 둔다.
-    for (const ev of a.events) { const e = addEvent(n, ev); if (e) e.alarm = false; }
-    n.orgHash = noteHash(n);
-    return n;
-  };
-  return { v: 3, nextTheme: 4, lastBrief: '', sections: DEFAULT_SECTIONS(), notes: [
-    mk('cherry', 's-work', '내일 12시까지 회의자료 제출\n- 지난주 회의록 정리\n- 디자인 시안 2개 첨부', { age: 1000 }),
-    mk('butter', 's-work', '다음주 월요일 오전 10시 중간 발표\n발표 10분, 질문 5분', { age: 3000, stickers: [{ id: uid(), type: 'tape', x: 300, y: 34, s: 0.8, rot: 8 }] }),
-    mk('blue', 's-work', '주간 보고 쓰기\n- 이번 주 한 일\n- 다음 주 계획', { age: 5000, keyword: '주간 보고' }),
-    mk('olive', 's-life', '우유, 달걀, 두부, 대파\n내일 저녁 7시 마트 들르기', { age: 2000 }),
-    mk('notebook', 's-life', '금요일 오후 4시 치과 정기검진', { age: 6000 }),
-    mk('pink', 's-idea', '앱 이름 후보\n귤메모 / 책갈피 / 모아둠\n다음 회의 때 투표하기', { age: 4000, keyword: '이름 후보', title: '아이디어' }),
-  ] };
+  // 처음 설치하면 빈 책갈피로 시작한다 (예시 메모 없음).
+  return { v: 3, nextTheme: 4, lastBrief: '', sections: DEFAULT_SECTIONS(), notes: [] };
 }
 function normalize(s) {
   if (!Array.isArray(s.trash)) s.trash = [];
