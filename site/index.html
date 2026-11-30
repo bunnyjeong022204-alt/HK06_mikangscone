@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko" data-pet="mono-cat">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PeeKit 피킷 · 바탕화면에 사는 메모 비서</title>
+<meta name="description" content="메모를 쓰면 펫이 기억해요. 알람 시간이 다가오면 바탕화면을 걷던 펫이 먼저 말을 걸어요. Windows와 Mac에서 무료로 쓸 수 있어요.">
+<meta property="og:title" content="PeeKit 피킷 · 바탕화면에 사는 메모 비서">
+<meta property="og:description" content="메모를 쓰면 펫이 기억하고, 알람 시간이 다가오면 먼저 말을 걸어요.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#e9e3f7">
+<link rel="icon" href="assets/icon-64.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preload" href="assets/fonts/Pretendard-Regular.subset.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/jua.css">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+
+<nav class="tabs" aria-label="페이지 책갈피">
+  <a href="#how" style="--tab:#cfe3dd">쓰는 법</a>
+  <a href="#features" style="--tab:#f4d3cd">기능</a>
+  <a href="#themes" style="--tab:#f6e7a6">펫 고르기</a>
+  <a href="#download" style="--tab:#d9c6fb">받기</a>
+</nav>
+
+<header class="desk">
+  <div class="desk-inner">
+    <a class="brand" href="#top" id="top"><img src="assets/icon-64.png" alt="" width="40" height="40"><span>PeeKit</span></a>
+
+    <div class="hero-copy">
+      <h1>바탕화면에 사는<br>메모 비서, 피킷</h1>
+      <p class="lede">메모를 쓰면 펫이 기억해요. 알람 시간이 다가오면 바탕화면을 걷던 펫이 먼저 말을 걸어요.</p>
+      <div class="cta" id="hero-cta">
+        <a class="btn primary" data-download="windows" href="#download">Windows용 받기</a>
+        <a class="btn" href="#download" data-download="macArm">Mac용 받기</a>
+      </div>
+      <p class="fine">무료예요. Windows는 설치 없이 바로 실행돼요.</p>
+    </div>
+
+    <figure class="sheet" aria-label="메모 예시">
+      <div class="sheet-tab">업무</div>
+      <p class="sheet-title">회의 준비</p>
+      <p class="sheet-body">내일 12시까지 회의자료 제출<br>발표 순서 정하기</p>
+      <figcaption class="sheet-ai">
+        <span class="sheet-ai-label">메모를 접으면 비서가 정리했어요</span>
+        <ul>
+          <li><b>키워드</b> 회의자료</li>
+          <li><b>마감</b> 내일 오후 12:00</li>
+          <li><b>알람</b> 1시간 전에 알려줄게요</li>
+        </ul>
+      </figcaption>
+    </figure>
+  </div>
+  <div class="taskbar" aria-hidden="true">
+    <span class="tb-start"></span><span class="tb-search">검색</span>
+    <img class="tb-app" src="assets/icon-64.png" alt="" width="22" height="22">
+    <span class="tb-clock" id="tb-clock">오전 11:00</span>
+  </div>
+</header>
+
+<main id="main">
+  <section id="how" class="band">
+    <h2>쓰고, 접으면 끝이에요</h2>
+    <p class="intro">알람을 따로 맞출 필요가 없어요. 메모에 날짜만 들어 있으면 나머지는 피킷이 챙겨요.</p>
+    <ol class="steps">
+      <li>
+        <h3>펫을 우클릭해서 메모를 열어요</h3>
+        <p>화면 가장자리에 책갈피가 펼쳐져요. 기본 메모는 열자마자 바로 쓸 수 있어요.</p>
+      </li>
+      <li>
+        <h3>다 쓰면 그냥 접어요</h3>
+        <p>비서가 키워드와 요점을 뽑고, 알맞은 섹션에 넣고, 날짜를 찾아 알람을 잡아요. 확인을 묻지 않아요.</p>
+      </li>
+      <li>
+        <h3>시간이 되면 펫이 먼저 말해요</h3>
+        <p>걷고 있던 펫이 말풍선으로 알려줘요. 기본은 1시간 전이고, 설정에서 바꿀 수 있어요.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section id="features" class="band">
+    <h2>책갈피 안에 다 들어 있어요</h2>
+    <dl class="features">
+      <div style="--tab:#cfe3dd"><dt>섹션 책갈피</dt><dd>메모마다 책갈피가 늘어나지 않아요. 업무, 생활, 아이디어처럼 섹션으로 묶여서 붙어요.</dd></div>
+      <div style="--tab:#f4d3cd"><dt>가장자리 미리보기</dt><dd>마우스를 화면 끝에 대면 최근 메모가 살짝 나와요. 휠로 다섯 개까지 넘겨봐요.</dd></div>
+      <div style="--tab:#f6e7a6"><dt>전체보기 위젯</dt><dd>주간 일정, 메모 검색과 고정, AI 정리를 한 화면에서 봐요. 위젯 순서도 바꿀 수 있어요.</dd></div>
+      <div style="--tab:#d9c6fb"><dt>사진 속 날짜 읽기</dt><dd>포스터나 공지 사진을 끌어다 놓으면 날짜를 읽어 알람을 맞춰요. 메모당 6장까지 넣어요.</dd></div>
+      <div style="--tab:#cfe3dd"><dt>아침 브리핑</dt><dd>하루 처음 켤 때 오늘 일정과 날씨를 먼저 알려줘요. 물어보지 않아도 돼요.</dd></div>
+      <div style="--tab:#f4d3cd"><dt>부탁하기</dt><dd>“금요일 오후 3시 치과”라고 쓰면 새 메모가 생기고 알람까지 맞춰져요.</dd></div>
+    </dl>
+  </section>
+
+  <section id="themes" class="band">
+    <h2>누구랑 같이 쓸래요?</h2>
+    <p class="intro">펫을 고르면 색, 글꼴, 메모지까지 한 번에 바뀌어요. 여기서 고르면 아래에서 걷는 펫도 바뀌어요.</p>
+    <div class="pets" role="group" aria-label="펫 고르기">
+      <button type="button" class="pet-card" data-pet="mono-cat" aria-pressed="true">
+        <span class="pet-sprite" data-anim="idle" data-pet="mono-cat"></span>
+        <span class="pet-name">까망이</span>
+        <span class="pet-theme">모노 스케치</span>
+        <span class="swatches" aria-hidden="true"><i style="background:#1c1c1c"></i><i style="background:#f3e58a"></i><i style="background:#f7f6f2"></i></span>
+      </button>
+      <button type="button" class="pet-card" data-pet="pastel-octopus" aria-pressed="false">
+        <span class="pet-sprite" data-anim="idle" data-pet="pastel-octopus"></span>
+        <span class="pet-name">문어</span>
+        <span class="pet-theme">파스텔</span>
+        <span class="swatches" aria-hidden="true"><i style="background:#7a68b5"></i><i style="background:#f9dde3"></i><i style="background:#dcebf8"></i></span>
+      </button>
+      <button type="button" class="pet-card" data-pet="vintage-teddy" aria-pressed="false">
+        <span class="pet-sprite" data-anim="idle" data-pet="vintage-teddy"></span>
+        <span class="pet-name">곰돌이</span>
+        <span class="pet-theme">빈티지 크래프트</span>
+        <span class="swatches" aria-hidden="true"><i style="background:#5d6b4d"></i><i style="background:#e9d6a9"></i><i style="background:#e1c2ab"></i></span>
+      </button>
+      <button type="button" class="pet-card" data-pet="block-dino" aria-pressed="false">
+        <span class="pet-sprite" data-anim="idle" data-pet="block-dino"></span>
+        <span class="pet-name">공룡</span>
+        <span class="pet-theme">블록 장난감</span>
+        <span class="swatches" aria-hidden="true"><i style="background:#316622"></i><i style="background:#ffd247"></i><i style="background:#81cff8"></i></span>
+      </button>
+    </div>
+    <p class="aside">내 사진으로 캐릭터를 만들 수도 있어요. 배경은 자동으로 지우고, 사진은 컴퓨터 밖으로 보내지 않아요.</p>
+  </section>
+
+  <section id="download" class="band download">
+    <h2>피킷 받기</h2>
+    <div class="phone-note" id="phone-note" hidden>
+      <p>피킷은 컴퓨터용 앱이라 휴대폰에서는 설치할 수 없어요. 링크를 복사해서 컴퓨터에서 열어 주세요.</p>
+      <button type="button" class="btn primary" id="copy-link">링크 복사</button>
+    </div>
+    <div class="dl-grid">
+      <div class="dl" data-os="windows">
+        <h3>Windows</h3>
+        <p>Windows 10 이상, 64비트. 받은 파일을 더블클릭하면 설치 없이 바로 실행돼요.</p>
+        <a class="btn primary" data-download="windows" href="#">Windows용 받기 (약 204MB)</a>
+      </div>
+      <div class="dl" data-os="mac">
+        <h3>Mac</h3>
+        <p>내 Mac의 칩에 맞는 파일을 받으세요. 왼쪽 위 Apple 메뉴의 ‘이 Mac에 관하여’에서 확인할 수 있어요.</p>
+        <div class="dl-mac">
+          <a class="btn primary" data-download="macArm" href="#">Apple Silicon (M 칩)</a>
+          <a class="btn" data-download="macIntel" href="#">Intel 칩</a>
+        </div>
+      </div>
+    </div>
+
+    <details class="help">
+      <summary>처음 실행할 때 경고 창이 떠요</summary>
+      <div class="help-body">
+        <p>피킷은 아직 유료 개발자 인증서로 서명하지 않아서, 처음 한 번 경고가 떠요. 이렇게 넘기면 돼요.</p>
+        <ul>
+          <li><b>Windows</b> ‘Windows의 PC 보호’ 창에서 <b>추가 정보</b>를 누르고 <b>실행</b>을 눌러요.</li>
+          <li><b>Mac</b> .dmg를 열어 PeeKit을 응용 프로그램 폴더로 옮긴 뒤, 앱을 우클릭해서 <b>열기</b>를 눌러요. 그래도 막히면 시스템 설정의 개인정보 보호 및 보안에서 <b>그래도 열기</b>를 눌러요.</li>
+        </ul>
+      </div>
+    </details>
+
+    <p class="privacy">피킷은 앱 실행, 새 메모, AI 정리 같은 사용 횟수만 익명으로 모아요. 메모 내용은 보내지 않고, 설정의 ‘사용 통계 보내기’에서 끌 수 있어요.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>PeeKit은 MIT 라이선스로 공개된 앱이에요. <a href="https://github.com/bunnyjeong022204-alt/HK06_mikangscone">소스 코드 보기</a></p>
+  <button type="button" class="pet-toggle" id="pet-toggle" aria-pressed="false">펫 숨기기</button>
+</footer>
+
+<div class="floor" id="floor" aria-hidden="true">
+  <div class="walker" id="walker">
+    <p class="bubble" id="bubble" hidden></p>
+    <span class="pet-sprite big" id="pet" data-anim="walk" data-pet="mono-cat"></span>
+  </div>
+</div>
+<p class="sr-only" id="pet-voice" aria-live="polite"></p>
+</body>
+</html>
