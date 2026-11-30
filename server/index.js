@@ -52,7 +52,7 @@ function rateLimiter(limit = 30, windowMs = 60_000, now = Date.now) {
 }
 function service(ledger, key, provider = fetch, allowOpenRoute = rateLimiter()) {
   const weather = weatherService(process.env.KMA_SERVICE_KEY, provider);
-  const track = ga4Route(process.env.GA4_MEASUREMENT_ID || 'G-XZEL37KY5R', process.env.GA4_API_SECRET, provider);
+  const track = ga4Route(process.env.GA4_MEASUREMENT_ID || 'G-WEPSXPLKBJ', process.env.GA4_API_SECRET, provider);
   return http.createServer(async (req, res) => {
     function send(status, data) {
       res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

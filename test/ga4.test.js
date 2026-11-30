@@ -18,7 +18,7 @@ test('/track forwards only allowed events and params to GA4 with the server-side
   const ok = await post({ client_id: id, events: [{ name: 'ai_organize', params: { kind: 'memo', result: 'ok', text: '비밀 메모', session_id: '1764480000' } }] });
   assert.equal(ok.status, 200);
   assert.equal(calls.length, 1);
-  assert.match(calls[0].url, /measurement_id=G-XZEL37KY5R&api_secret=test-secret$/);
+  assert.match(calls[0].url, /measurement_id=G-WEPSXPLKBJ&api_secret=test-secret$/);
   assert.deepEqual(calls[0].body, { client_id: id, events: [{ name: 'ai_organize', params: { engagement_time_msec: 1, kind: 'memo', result: 'ok', session_id: '1764480000' } }] });
 
   assert.equal((await post({ client_id: id, events: [{ name: 'purchase' }] })).status, 400);
