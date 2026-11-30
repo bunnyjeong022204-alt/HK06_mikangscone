@@ -145,7 +145,7 @@ h1 {
 .band { width: min(1120px, 100% - 3rem); margin: 0 auto; padding: 6rem 0 1rem; }
 h2 { margin: 0; font: 400 clamp(2rem, 4.2vw, 3rem)/1.2 var(--display); }
 .intro { max-width: var(--measure); margin: 1rem 0 0; color: var(--muted); }
-h3 { margin: 0 0 .5rem; font: 700 1.125rem/1.4 var(--body); }
+h3 { margin: 0 0 .5rem; font: 700 1.375rem/1.35 var(--body); }
 p { margin: 0; }
 
 /* 순서가 있는 과정이라 번호를 쓴다 */
@@ -172,7 +172,7 @@ p { margin: 0; }
   width: .55rem; height: 1.6rem;
   background: var(--tab); border-radius: 0 6px 6px 0;
 }
-.features dt { font: 700 1.125rem/1.4 var(--body); }
+.features dt { font: 700 1.375rem/1.35 var(--body); }
 .features dd { margin: .35rem 0 0; color: var(--muted); max-width: 28rem; }
 
 /* 펫 고르기 */
