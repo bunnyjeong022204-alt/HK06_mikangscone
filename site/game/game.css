@@ -316,3 +316,49 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .peek h3 { margin: 0 0 .4rem; font: 400 1.2rem/1.2 var(--display); }
 .peek ol { margin: 0; padding-left: 1.1rem; line-height: 1.8; color: #18181b; }
 .peek small { display: block; margin-top: .4rem; }
+
+/* ───── 메일 캡처 ───── */
+.window.mail { width: min(760px, 92%); }
+.win-bar .snip { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: .25rem .7rem; font-size: .8125rem; font-weight: 600; color: #fff; background: var(--violet); border: 0; border-radius: 8px; }
+.win-bar .snip:disabled { color: var(--muted); background: #e7e1f4; cursor: default; }
+.mail-body { display: grid; grid-template-columns: 1fr 1.1fr; min-height: 250px; }
+.mail-body .mails { padding: .4rem; border-right: 1px solid #f1edf9; }
+.mails button.on { background: #efe7ff; }
+.mail-view { position: relative; padding: 1rem 1.1rem; font-size: .9375rem; }
+.mail-view h4 { margin: 0 0 .2rem; font-size: 1rem; }
+.mail-view .from { margin: 0 0 .7rem; font-size: .8125rem; color: var(--muted); }
+.mail-view p { margin: 0 0 .4rem; }
+.mail-empty { color: var(--muted); }
+.mail-view.flash::after { content: ''; position: absolute; inset: 0; background: #fff; animation: flash .35s ease-out forwards; }
+@keyframes flash { from { opacity: .95; } to { opacity: 0; } }
+.shot {
+  position: absolute; z-index: 25; width: 220px; padding: .6rem .7rem; cursor: grab; touch-action: none; user-select: none;
+  font-size: .75rem; line-height: 1.45; background: #fff; border: 2px solid var(--violet); border-radius: 10px;
+  box-shadow: 0 14px 28px -14px #26203899; animation: rise .25s ease-out;
+}
+.shot b { display: block; font-size: .8125rem; }
+.shot small { display: block; margin-top: .35rem; color: var(--violet); font-weight: 600; }
+.shot.dragging { cursor: grabbing; transform: rotate(-3deg) scale(.92); opacity: .92; }
+.walker.drop-ready .sprite { filter: drop-shadow(0 0 10px #6b3fd0aa); }
+
+/* ───── 오타 안심 팝업 ───── */
+.relief {
+  position: absolute; left: 50%; top: 50%; z-index: 28; width: min(420px, 90%); translate: -50% -50%;
+  padding: 1.3rem 1.4rem 1.1rem; background: #fff; border-radius: 20px; text-align: left;
+  box-shadow: 0 30px 60px -30px #000a, 0 0 0 1px #efe7ff; animation: pop .25s ease-out;
+}
+.relief h3 { margin: 0; font: 400 1.5rem/1.2 var(--display); }
+.relief > p { margin: .2rem 0 .8rem; color: var(--muted); font-size: .9375rem; }
+.relief ul { margin: 0; padding: 0; list-style: none; display: grid; gap: .45rem; }
+.relief li { font-size: .9375rem; line-height: 1.45; }
+.relief del { color: var(--bad); text-decoration-thickness: 1.5px; }
+.relief ins { display: block; color: var(--good); font-weight: 600; text-decoration: none; }
+
+/* ───── 가장자리 미리보기 (휠로 넘기기) ───── */
+.peek-card { cursor: pointer; }
+.peek-card h3 { margin: 0 0 .3rem; }
+.peek-card ol { margin: 0; padding-left: 1.1rem; line-height: 1.75; color: #18181b; }
+.peek-meta { display: flex; justify-content: space-between; margin-top: .6rem; font-size: .75rem; color: #8a7a4d; }
+.peek-dots { display: flex; gap: 4px; }
+.peek-dots i { width: 6px; height: 6px; border-radius: 50%; background: #e5cd6b; }
+.peek-dots i.on { background: #65532b; }

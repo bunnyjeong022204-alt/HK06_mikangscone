@@ -238,6 +238,11 @@
   });
   function renderWorkNotes(withNew) {
     workNotes.innerHTML = '';
+    if (state.capNote) {
+      const n = document.createElement('button');
+      n.type = 'button'; n.className = 'note-tab'; n.dataset.note = 'event'; n.textContent = state.capNote.title;
+      workNotes.appendChild(n);
+    }
     if (state.savedNote) {
       const n = document.createElement('button');
       n.type = 'button'; n.className = 'note-tab'; n.dataset.note = 'meeting'; n.textContent = state.savedNote;
@@ -248,7 +253,7 @@
       n.type = 'button'; n.className = 'note-tab new'; n.dataset.note = 'new'; n.textContent = '+ 새 메모';
       workNotes.appendChild(n);
     }
-    $('work-count').textContent = state.savedNote ? '1' : '';
+    $('work-count').textContent = String((state.savedNote ? 1 : 0) + (state.capNote ? 1 : 0) || '');
   }
   function closeShelfGroups() { workNotes.hidden = true; shelf.querySelector('[data-sec="work"]').setAttribute('aria-expanded', 'false'); }
 
@@ -272,7 +277,7 @@
     sheet.hidden = true; $('summary').hidden = true; shelf.hidden = true; closeShelfGroups();
     $('sheet-lines').innerHTML = ''; $('sheet-input').innerHTML = '';
     $('edge-zone').hidden = true; $('peek').hidden = true;
-    state.savedNote = null;
+    state.savedNote = null; state.capNote = null;
     speak('p-lead', '박 팀장', '자, 회의 시작할게요. 서기는 받아 적어 주세요!');
     mission('<b>메모를 열어야 받아 적죠!</b> 펫을 누르면 책갈피가 나와요.');
     holdStill = true; petMode('idle', 60000);
@@ -386,6 +391,7 @@
       sheet.hidden = true; sheet.classList.remove('folding');
       state.savedNote = '신규 앱 런칭';
       renderWorkNotes(false);
+      await showRelief();
       showSummary();
       addScore(byUser ? Math.round(30 + 30 * (left / limit)) : 5, $('summary'));
       speak('p-lead', '박 팀장', byUser ? '벌써요? 일정이랑 알람까지 정리됐네.' : '음… 일단 넘어갈게요.');
@@ -394,6 +400,43 @@
       await wait(1800);
       stage3();
     }
+  }
+  // 오타가 있어도 피킷이 고쳐서 정리한다는 걸 보여 주는 팝업
+  function showRelief() {
+    const fixes = LINES.map((l, i) => ({ typed: state.lines[i] || '', target: l.memo }))
+      .filter((x) => norm(x.typed) !== norm(x.target));
+    const box = $('relief');
+    box.innerHTML = '';
+    const h3 = document.createElement('h3');
+    const p = document.createElement('p');
+    if (fixes.length) {
+      h3.textContent = '오타가 있어도 걱정 마세요!';
+      p.textContent = '피킷이 알아서 정리해 드렸어요.';
+      const ul = document.createElement('ul');
+      for (const f of fixes) {
+        const li = document.createElement('li');
+        const del = document.createElement('del'); del.textContent = f.typed === '(못 적음)' ? '(놓친 문장)' : f.typed;
+        const ins = document.createElement('ins'); ins.textContent = '→ ' + f.target;
+        li.append(del, ins);
+        ul.appendChild(li);
+      }
+      box.append(h3, p, ul);
+    } else {
+      h3.textContent = '오타 하나 없이 완벽해요!';
+      p.textContent = '피킷이 그대로 정리해 드렸어요.';
+      box.append(h3, p);
+    }
+    const ok = document.createElement('button');
+    ok.type = 'button'; ok.className = 'btn primary'; ok.style.marginTop = '1rem'; ok.textContent = '확인';
+    box.appendChild(ok);
+    box.hidden = false;
+    track('typo_fixed', { lines_with_typos: fixes.length, avg_acc: Math.round((state.acc.reduce((a, b) => a + b, 0) / Math.max(1, state.acc.length)) * 100) });
+    ok.focus();
+    return new Promise((resolve) => {
+      const close = () => { clearTimeout(t); box.hidden = true; resolve(); };
+      const t = setTimeout(close, fixes.length ? 6000 : 2500);
+      ok.onclick = close;
+    });
   }
   const LEAD = { '0': '알림 없음', '30': '30분 전에 알려줄게요', '60': '1시간 전에 알려줄게요', '180': '3시간 전에 알려줄게요', '1440': '하루 전에 알려줄게요' };
   function showSummary() {
@@ -518,105 +561,269 @@
     }
   }
 
-  // 4단계: 마감 직전 (알림 방식 A/B)
+  // 4단계: 중요한 메일을 캡처해서 펫에게 끌어다 놓기. 그러는 동안 마감 알림이 온다 (A/B).
+  const MAILS = [
+    { id: 'event', title: '[중요] 런칭 행사 장소·시간 변경', from: '박 팀장', body: ['12월 15일 런칭 행사 장소가 5층 대회의실로 바뀌었어요.', '시작 시간도 오후 4시로 늦춰졌습니다.', '전원 참석 부탁드려요.'], key: true },
+    { id: 'ref', title: '시안 레퍼런스 공유드려요', from: '윤 선임', body: ['참고용 레퍼런스 링크 모음이에요.', '편할 때 보셔도 돼요.'] },
+    { id: 'parcel', title: '택배가 도착했습니다', from: '관리실', body: ['1층 무인 보관함 7번에 보관 중입니다.'] },
+    { id: 'lunch', title: '점심 메뉴 투표', from: '최 대리', body: ['오늘 점심 김치찌개 vs 돈가스, 투표해 주세요!'] },
+    { id: 'ad', title: '[광고] 연말 특가 최대 70%', from: '쇼핑몰', body: ['지금 바로 확인하세요.'] },
+    { id: 'hr', title: '12월 사내 행사 안내', from: '인사팀', body: ['송년회 일정은 추후 공지할 예정입니다.'] },
+  ];
+  const EVENT_NOTE = { key: 'event', title: '런칭 행사 안내', lines: ['12월 15일 (화) 오후 4시', '5층 대회의실', '전원 참석'] };
   function stage4() {
     setStep(4);
     show('desktop');
     $('summary').hidden = true; closeShelfGroups();
     hideBubble();
     const lead = state.settings.preDeadline;
-    $('clock-card').querySelector('b').textContent = lead === '30' ? '12월 8일 화요일 오후 2:30' : lead === '60' ? '12월 8일 화요일 오후 2:00' : '12월 8일 화요일 오후 2:45';
     const leadWord = lead === '30' ? '30분' : lead === '60' ? '1시간' : '조금';
+    const clockText = lead === '30' ? '12월 8일 화요일 오후 2:30' : lead === '60' ? '12월 8일 화요일 오후 2:00' : '12월 8일 화요일 오후 2:45';
+    $('clock-card').innerHTML = `<small>일주일 뒤 · ${clockText.slice(-7)}</small><b>중요한 메일을 캡처해서 펫에게 끌어다 놓으세요</b>`;
     $('toast').querySelector('span').innerHTML = `<b>PeeKit</b>‘시안 제출’ 마감 ${leadWord} 전이에요`;
-    const MAILS = [['[공지] 12월 사내 행사 안내', '인사팀', true], ['시안 레퍼런스 공유드려요', '윤 선임', true], ['광고 소재 1차 확인 부탁', '최 대리', true], ['주간 회의록 잘 받았습니다', '박 팀장', false], ['택배가 도착했습니다', '관리실', true], ['연말 정산 서류 제출', '인사팀', true], ['점심 메뉴 투표', '최 대리', false]];
-    const list = $('mails');
-    list.innerHTML = MAILS.map(([t, w, u]) => `<li><button type="button" class="${u ? 'unread' : ''}"><span>${t}</span><small>${w}</small></button></li>`).join('');
-    list.querySelectorAll('button.unread').forEach((b) => b.addEventListener('click', () => {
-      b.classList.remove('unread'); addScore(3, b);
-    }, { once: true }));
-    list.querySelector('button').focus();
-    let fired = 0, done = false, missTimer = 0;
+
+    // 펫은 받아 줄 자리에 서 있는다.
+    holdStill = true; px = Math.round(frame.clientWidth * 0.12); petMode('idle', 60000);
+    petSay('중요한 메일은 캡처해서 나한테 던져 줘!', 3000);
+
+    const list = $('mails'), view = $('mail-view'), snip = $('snip');
+    list.innerHTML = MAILS.map((m) => `<li><button type="button" class="unread" data-id="${m.id}"><span></span><small></small></button></li>`).join('');
+    list.querySelectorAll('button').forEach((b, i) => { b.firstChild.textContent = MAILS[i].title; b.lastChild.textContent = MAILS[i].from; });
+    view.innerHTML = '<p class="mail-empty">메일을 누르면 내용이 보여요.</p>';
+    snip.disabled = true;
+    let current = null, captured = false, alarmDone = false, wrongDrops = 0, captures = 0, finished = false;
+    const t0 = performance.now(), limit = 32000;
+    const timerRef = startTimer(limit, () => {
+      if (captured) return;
+      captured = true; removeShot();
+      saveEventNote();
+      petSay('시간이 없으니 내가 대신 담아 둘게!', 2400);
+      track('capture_drop', { correct: false, auto: true, wrong_drops: wrongDrops, captures, time_ms: limit });
+      maybeEnd();
+    });
+    list.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      list.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      b.classList.remove('unread');
+      current = MAILS.find((m) => m.id === b.dataset.id);
+      view.innerHTML = '';
+      const h4 = document.createElement('h4'); h4.textContent = current.title;
+      const from = document.createElement('p'); from.className = 'from'; from.textContent = '보낸 사람 · ' + current.from;
+      view.append(h4, from);
+      current.body.forEach((t) => { const p = document.createElement('p'); p.textContent = t; view.appendChild(p); });
+      snip.disabled = captured;
+      if (!captured) callOn(snip);
+    };
+    let shot = null;
+    function removeShot() { if (shot) { shot.remove(); shot = null; } walker.classList.remove('drop-ready'); }
+    snip.onclick = () => {
+      if (!current || captured) return;
+      captures += 1;
+      callOn(null);
+      view.classList.remove('flash'); void view.offsetWidth; view.classList.add('flash');
+      track('mail_capture', { important: !!current.key });
+      removeShot();
+      const mail = current;
+      shot = document.createElement('div');
+      shot.className = 'shot';
+      const b = document.createElement('b'); b.textContent = mail.title;
+      const p = document.createElement('span'); p.textContent = mail.body[0];
+      const s = document.createElement('small'); s.textContent = '캡처됨 · 펫에게 끌어다 놓기';
+      shot.append(b, p, s);
+      frame.appendChild(shot);
+      const fr = frame.getBoundingClientRect();
+      let x = fr.width - 260, y = fr.height - 230;
+      const place = () => { shot.style.left = x + 'px'; shot.style.top = y + 'px'; };
+      place();
+      petSay('그거 나한테 끌어다 놔!', 2200);
+      let dx = 0, dy = 0, dragging = false;
+      shot.addEventListener('pointerdown', (e) => {
+        dragging = true; try { shot.setPointerCapture(e.pointerId); } catch {} shot.classList.add('dragging');
+        walker.classList.add('drop-ready');
+        const r = shot.getBoundingClientRect(); dx = e.clientX - r.left; dy = e.clientY - r.top;
+      });
+      shot.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const f = frame.getBoundingClientRect();
+        x = e.clientX - f.left - dx; y = e.clientY - f.top - dy; place();
+      });
+      shot.addEventListener('pointerup', (e) => {
+        if (!dragging) return;
+        dragging = false; shot.classList.remove('dragging'); walker.classList.remove('drop-ready');
+        const pr = petEl.getBoundingClientRect();
+        const hit = e.clientX >= pr.left - 30 && e.clientX <= pr.right + 30 && e.clientY >= pr.top - 40 && e.clientY <= pr.bottom + 20;
+        if (!hit) return;
+        if (!mail.key) {
+          wrongDrops += 1; removeShot();
+          petMode('react', 900);
+          petSay('음… 이건 할 일이 아닌 것 같아. 다른 메일을 찾아봐', 2400);
+          return;
+        }
+        captured = true; removeShot(); stopTimerIfDone();
+        const left = timerRef.left();
+        petMode('react', 1400);
+        petSay('사진 속 일정 찾았어! 12월 15일 오후 4시, 5층 대회의실', 3000);
+        saveEventNote();
+        addScore(Math.max(10, Math.round(40 + 40 * (left / limit)) - wrongDrops * 5), petEl);
+        track('capture_drop', { correct: true, auto: false, wrong_drops: wrongDrops, captures, time_ms: Math.round(performance.now() - t0) });
+        maybeEnd();
+      });
+    };
+    function saveEventNote() { state.capNote = EVENT_NOTE; renderWorkNotes(false); }
+    function stopTimerIfDone() { if (alarmDone) stopTimer(); }
+
+    // 마감 알림 A/B: 작업 도중에 온다.
+    let fired = 0, missTimer = 0;
     const respond = () => {
-      if (done || !fired) return;
-      done = true;
+      if (alarmDone || !fired) return;
+      alarmDone = true;
       clearTimeout(missTimer);
       const ms = Math.round(performance.now() - fired);
       state.reaction = ms;
-      $('toast').hidden = true; hideBubble();
+      $('toast').hidden = true; if (bubbleClick) hideBubble();
       addScore(Math.max(10, Math.round(100 - ms / 80)), petEl);
       track('alarm_react', { variant, reaction_ms: ms, missed: false, pet: state.pet, lead });
-      petMode('react', 1500);
-      setTimeout(() => petSay('딱 맞춰 봤다! 시안 무사히 제출 완료', 2400), 50);
-      setTimeout(end4, 2600);
+      petMode('react', 1200);
+      setTimeout(() => petSay(captured ? '시안도 제출 완료! 완벽해' : '시안 제출 완료! 이제 메일도 마저 하자', 2400), 50);
+      maybeEnd();
     };
     const miss = () => {
-      if (done) return;
-      done = true;
-      $('toast').hidden = true; hideBubble();
+      if (alarmDone) return;
+      alarmDone = true;
+      $('toast').hidden = true; if (bubbleClick) hideBubble();
       state.reaction = null;
       track('alarm_react', { variant, reaction_ms: 8000, missed: true, pet: state.pet, lead });
       petSay('알람을 놓쳤어… 다행히 선임님이 연장해 줬대', 2600);
-      setTimeout(end4, 2800);
+      maybeEnd();
     };
     $('toast').onclick = respond;
     setTimeout(() => {
       fired = performance.now();
-      if (variant === 'pet') { petMode('idle', 9000); petSay(`‘시안 제출’ 마감 ${leadWord} 전이야! 눌러서 메모 보기`, 0, respond); }
+      if (variant === 'pet') petSay(`‘시안 제출’ 마감 ${leadWord} 전이야! 눌러서 확인`, 0, respond);
       else $('toast').hidden = false;
       missTimer = setTimeout(miss, 8000);
-    }, 2600 + Math.random() * 2400);
-    function end4() { track('stage_complete', { stage: 4, score: state.score }); stage5(); }
+    }, 5000 + Math.random() * 3000);
+    function maybeEnd() {
+      if (finished || !captured || !alarmDone) return;
+      finished = true;
+      stopTimer(); callOn(null); removeShot();
+      holdStill = false;
+      track('stage_complete', { stage: 4, score: state.score });
+      setTimeout(stage5, 2600);
+    }
   }
 
-  // 5단계: 기습 질문 (가장자리 미리보기 또는 책갈피)
+  // 5단계: 기습 질문. 가장자리에 마우스를 대고 휠로 최근 메모를 넘기거나, 책갈피에서 찾는다.
+  const OLD_NOTES = [
+    { key: 'shop', title: '장보기 목록', lines: ['우유, 계란', '세제 리필'] },
+    { key: 'dentist', title: '치과 예약', lines: ['12월 12일 오전 10시', '스케일링'] },
+    { key: 'gift', title: '생일 선물 아이디어', lines: ['엄마: 목도리', '민지: 향초'] },
+  ];
+  function meetingNote() { return { key: 'meeting', title: '주간 회의', lines: [...state.lines, '정리: 광고 예산 300만 원'] }; }
+  function openNote(note) {
+    sheet.hidden = false;
+    $('sheet-title').textContent = note.title;
+    const ol = $('sheet-lines');
+    ol.innerHTML = '';
+    note.lines.forEach((l) => { const li = document.createElement('li'); li.textContent = l; ol.appendChild(li); });
+    $('sheet-input').innerHTML = '';
+  }
+  const QUESTIONS = [
+    { who: '박 팀장', id: 'p-lead', say: '그런데 아까 회의에서 광고 예산이 얼마라고 했죠?', options: ['30만 원', '300만 원', '3,000만 원'], answer: '300만 원', note: 'meeting' },
+    { who: '박 팀장', id: 'p-lead', say: '아, 그리고 런칭 행사 몇 층으로 바뀌었죠?', options: ['2층', '5층', '7층'], answer: '5층', note: 'event' },
+  ];
   function stage5() {
     setStep(5);
     show('meeting');
     sheet.hidden = true; $('summary').hidden = true;
-    speak('p-lead', '박 팀장', '그런데 아까 광고 예산이 얼마라고 했죠?');
+    const recent = [state.capNote || EVENT_NOTE, OLD_NOTES[0], OLD_NOTES[1], meetingNote(), OLD_NOTES[2]];
     const peekOn = state.settings.peek === 'on';
-    mission(peekOn ? '<b>메모를 다시 보려면</b> 화면 왼쪽 끝에 마우스를 대거나, 업무 책갈피에서 회의 메모를 여세요.' : '<b>메모를 다시 보려면</b> 업무 책갈피에서 회의 메모를 여세요. (가장자리 미리보기는 설정에서 꺼져 있어요)');
     const peek = $('peek'), zone = $('edge-zone');
-    peek.innerHTML = '<h3>주간 회의</h3><ol></ol><small>정리: 광고 예산 300만 원</small>';
-    const ol = peek.querySelector('ol');
-    state.lines.forEach((l) => { const li = document.createElement('li'); li.textContent = l; ol.appendChild(li); });
+    let idx = 0, wheels = 0, lastWheel = 0;
+    const renderPeek = () => {
+      const n = recent[idx];
+      peek.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'peek-card';
+      const h3 = document.createElement('h3'); h3.textContent = n.title;
+      const ol = document.createElement('ol');
+      n.lines.forEach((l) => { const li = document.createElement('li'); li.textContent = l; ol.appendChild(li); });
+      const meta = document.createElement('div'); meta.className = 'peek-meta';
+      const hint = document.createElement('span'); hint.textContent = `휠로 넘기기 · ${idx + 1}/${recent.length}`;
+      const dots = document.createElement('span'); dots.className = 'peek-dots';
+      recent.forEach((_, i) => { const d = document.createElement('i'); if (i === idx) d.className = 'on'; dots.appendChild(d); });
+      meta.append(hint, dots);
+      card.append(h3, ol, meta);
+      card.onclick = () => { openNote(n); peek.hidden = true; };
+      peek.appendChild(card);
+    };
+    const onWheel = (e) => {
+      e.preventDefault();
+      const now = performance.now();
+      if (now - lastWheel < 160) return;
+      lastWheel = now;
+      idx = (idx + (e.deltaY > 0 ? 1 : -1) + recent.length) % recent.length;
+      wheels += 1; qWheels += 1;
+      if (via === 'none') via = 'edge_peek';
+      peek.hidden = false;
+      renderPeek();
+    };
     zone.hidden = !peekOn; peek.hidden = true;
-    let via = 'none', finished = false;
-    zone.onmouseenter = () => { if (via === 'none') via = 'edge_peek'; peek.hidden = false; };
+    zone.onmouseenter = () => { if (via === 'none') via = 'edge_peek'; renderPeek(); peek.hidden = false; };
+    zone.onwheel = onWheel; peek.onwheel = onWheel;
     peek.onmouseleave = () => { peek.hidden = true; };
     shelfHandler = (key) => {
-      if (key === 'note:meeting') {
+      if (key === 'note:meeting' || key === 'note:event') {
         if (via === 'none') via = 'bookmark';
-        sheet.hidden = false;
-        $('sheet-input').innerHTML = '<p class="hint">정리: 광고 예산 300만 원</p>';
+        openNote(key === 'note:meeting' ? meetingNote() : (state.capNote || EVENT_NOTE));
       }
     };
+    let via = 'none', qWheels = 0, found = [];
     const foot = document.createElement('div');
     foot.className = 'choices';
-    foot.innerHTML = ['30만 원', '300만 원', '3,000만 원'].map((t) => `<button type="button" class="btn" data-a="${t}">${t}</button>`).join('');
     $('mission').after(foot);
-    const limit = 15000, t0 = performance.now();
-    const timerRef = startTimer(limit, () => finish(null));
-    foot.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => finish(b.dataset.a)));
-    function finish(answer) {
-      if (finished) return;
-      finished = true;
-      stopTimer(); shelfHandler = null;
-      const ok = answer === '300만 원', left = timerRef.left(), ms = Math.round(performance.now() - t0);
-      state.findMs = ok ? ms : null;
-      addScore(ok ? Math.round(50 + (left / limit) * 50) : answer ? 10 : 0, foot);
-      speak('p-lead', '박 팀장', ok ? '맞아요, 300만 원. 역시 서기가 있으니 든든하네요.' : '300만 원이었죠. 다음엔 메모 꼭 확인해요!');
-      track('memo_find', { via, correct: ok, time_ms: ms, peek_setting: state.settings.peek });
+    ask(0);
+    function ask(q) {
+      if (q >= QUESTIONS.length) return end5();
+      const Q = QUESTIONS[q];
+      via = 'none'; qWheels = 0;
+      speak(Q.id, Q.who, Q.say);
+      mission(peekOn
+        ? `<b>기습 질문 ${q + 1}/2</b> 화면 <b>왼쪽 끝</b>에 마우스를 대고 <b>휠을 굴리면</b> 최근 메모가 넘어가요. 업무 책갈피에서 찾아도 돼요.`
+        : `<b>기습 질문 ${q + 1}/2</b> 업무 책갈피에서 메모를 찾으세요. (가장자리 미리보기는 설정에서 꺼져 있어요)`);
+      foot.innerHTML = Q.options.map((t) => `<button type="button" class="btn" data-a="${t}">${t}</button>`).join('');
+      const limit = 18000, t0 = performance.now();
+      let answered = false;
+      const timerRef = startTimer(limit, () => answer(null));
+      foot.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => answer(b.dataset.a)));
+      function answer(a) {
+        if (answered) return;
+        answered = true;
+        stopTimer();
+        const ok = a === Q.answer, ms = Math.round(performance.now() - t0), left = timerRef.left();
+        if (ok) found.push(ms);
+        addScore(ok ? Math.round(40 + (left / limit) * 40) : a ? 5 : 0, foot);
+        speak(Q.id, Q.who, ok ? `맞아요, ${Q.answer}. 든든하네요.` : `${Q.answer}였죠. 메모 꼭 확인해요!`);
+        track('memo_find', { q: q + 1, via, wheels: qWheels, correct: ok, time_ms: ms, peek_setting: state.settings.peek });
+        sheet.hidden = true; peek.hidden = true;
+        setTimeout(() => ask(q + 1), 1600);
+      }
+    }
+    function end5() {
+      shelfHandler = null;
+      state.findMs = found.length ? Math.round(found.reduce((a, b) => a + b, 0) / found.length) : null;
+      track('peek_scroll', { wheels, used: wheels > 0 });
       track('stage_complete', { stage: 5, score: state.score });
-      setTimeout(() => { foot.remove(); zone.hidden = true; peek.hidden = true; sheet.hidden = true; results(); }, 2000);
+      setTimeout(() => { foot.remove(); zone.hidden = true; peek.hidden = true; sheet.hidden = true; results(); }, 600);
     }
   }
 
   // 결과
   const RANKS = [
-    [450, '에이스 서기', '팀장님이 다음 회의도 맡기고 싶어 해요.'],
-    [340, '일 잘하는 막내', '이 정도면 수습 딱지 떼도 되겠어요.'],
-    [230, '꼼꼼한 막내', '조금만 빨라지면 에이스예요.'],
+    [520, '에이스 서기', '팀장님이 다음 회의도 맡기고 싶어 해요.'],
+    [400, '일 잘하는 막내', '이 정도면 수습 딱지 떼도 되겠어요.'],
+    [280, '꼼꼼한 막내', '조금만 빨라지면 에이스예요.'],
     [0, '허둥지둥 막내', '괜찮아요, 첫 주잖아요. 피킷이 있으니까요.'],
   ];
   function results() {

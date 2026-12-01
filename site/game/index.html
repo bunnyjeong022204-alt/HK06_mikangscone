@@ -22,7 +22,7 @@
   <header class="hud" id="hud" hidden>
     <a class="hud-brand" href="../"><img src="../assets/icon-64.png" alt="" width="26" height="26">막내 서기의 회의록</a>
     <ol class="steps" id="steps" aria-label="진행 단계">
-      <li>메모 열기</li><li>접기</li><li>설정</li><li>마감</li><li>기습 질문</li>
+      <li>메모 열기</li><li>접기</li><li>설정</li><li>캡처 · 마감</li><li>기습 질문</li>
     </ol>
     <span class="score" id="score" aria-live="polite">0점</span>
     <button type="button" class="mute" id="mute" aria-pressed="false">펫 조용히</button>
@@ -116,9 +116,13 @@
   <section class="screen desktop" data-for="desktop">
     <div class="clock-card" id="clock-card"><small>일주일 뒤</small><b>12월 8일 화요일 오후 2:00</b></div>
     <div class="window mail">
-      <div class="win-bar"><i></i><i></i><i></i><span>받은 메일함</span></div>
-      <p class="win-hint">안 읽은 메일(굵은 글씨)을 눌러서 정리하세요.</p>
-      <ul class="mails" id="mails"></ul>
+      <div class="win-bar"><i></i><i></i><i></i><span>받은 메일함</span>
+        <button type="button" class="snip" id="snip" disabled><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg>캡처</button>
+      </div>
+      <div class="mail-body">
+        <ul class="mails" id="mails"></ul>
+        <article class="mail-view" id="mail-view"><p class="mail-empty">메일을 누르면 내용이 보여요.</p></article>
+      </div>
     </div>
     <button type="button" class="toast" id="toast" hidden>
       <img src="../assets/icon-64.png" alt="" width="28" height="28">
@@ -180,6 +184,9 @@
     </div>
     <footer class="sheet-foot" aria-hidden="true"><span>Aa</span><span class="dots"><i style="background:#fff9df"></i><i style="background:#fde4ec"></i><i style="background:#e3f0ff"></i><i style="background:#e8f5e3"></i></span></footer>
   </section>
+
+  <!-- 오타 안심 팝업 -->
+  <div class="relief" id="relief" hidden role="status"></div>
 
   <!-- 접은 뒤 정리 카드 -->
   <aside class="summary" id="summary" hidden aria-label="AI 정리"></aside>
