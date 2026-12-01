@@ -244,6 +244,11 @@
     if (!state.pet) return;
     if (state.muted && !onClick) return;
     bubble.textContent = text;
+    if (onClick) {
+      const ok = document.createElement('button');
+      ok.type = 'button'; ok.className = 'bubble-ok'; ok.textContent = '확인';
+      bubble.appendChild(ok);
+    }
     bubble.classList.toggle('alarm', !!onClick);
     bubbleClick = onClick || null;
     bubble.hidden = false;
@@ -261,6 +266,12 @@
     bubble.style.translate = `calc(-50% + ${shift}px) 0`;
   }
   bubble.addEventListener('click', () => { if (bubbleClick) bubbleClick(); else if (state.petClickHook) state.petClickHook(); });
+  const PERCH = new Set(['basic-memoring', 'block-dino', 'mono-cat', 'pastel-octopus', 'vintage-teddy']);
+  const perchImg = document.createElement('img');
+  perchImg.className = 'perch-img'; perchImg.alt = '';
+  walker.appendChild(perchImg);
+  perchImg.addEventListener('click', () => petEl.click());
+  const isPerched = () => !!state.pet && frame.dataset.screen === 'meeting' && !shelf.hidden && (!sheet.hidden || !workNotes.hidden);
   petEl.addEventListener('click', () => {
     if (bubbleClick) return bubbleClick();
     if (state.petClickHook) return state.petClickHook();
@@ -274,6 +285,20 @@
     last = now;
     if (state.pet && !reduce) {
       const max = frame.clientWidth - 160;
+      const perched = isPerched();
+      walker.classList.toggle('perched', perched && PERCH.has(state.pet));
+      if (perched) {
+        if (PERCH.has(state.pet) && !perchImg.src.includes(state.pet)) perchImg.src = `../assets/perched/${state.pet}.webp`;
+        // 책갈피 맨 윗줄 바로 위에 앉는다 (레이아웃 좌표라 화면 배율과 상관없다).
+        const topY = shelf.offsetTop + shelf.querySelector('.shelf-top').offsetTop;
+        px = frame.clientWidth - 100;
+        const lift = PERCH.has(state.pet) ? 2 : 20;
+        walker.style.transform = `translate(${px}px, ${topY - (frame.clientHeight - 6) + lift}px)`;
+        petEl.classList.remove('flip');
+        placeBubble();
+        requestAnimationFrame(loop);
+        return;
+      }
       if (holdStill) {
         // 펫을 눌러야 하는 순간에는 제자리에 서 있는다.
       } else if (mode === 'walk') {
@@ -337,7 +362,7 @@
   shelf.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    const key = b.id === 'gear' ? 'gear' : b.dataset.note ? 'note:' + b.dataset.note : b.dataset.sec;
+    const key = b.id === 'gear' ? 'gear' : b.id === 'plus' ? 'plus' : b.dataset.note ? 'note:' + b.dataset.note : b.dataset.sec;
     if (key === 'work') {
       const open = workNotes.hidden;
       workNotes.hidden = !open;
@@ -346,25 +371,19 @@
     if (shelfHandler) shelfHandler(key, b);
     else if (key === 'gear') openSettings(null);
   });
-  function renderWorkNotes(withNew) {
+  function renderWorkNotes(born) {
     workNotes.innerHTML = '';
-    if (state.capNote) {
+    const add = (key, label, color) => {
       const n = document.createElement('button');
-      n.type = 'button'; n.className = 'note-tab'; n.dataset.note = 'event'; n.textContent = state.capNote.title;
+      n.type = 'button'; n.className = 'note-tab' + (born === key ? ' new-born' : ''); n.dataset.note = key; n.textContent = label;
+      if (color) n.style.setProperty('--note-c', color);
       workNotes.appendChild(n);
-    }
-    if (state.savedNote) {
-      const n = document.createElement('button');
-      n.type = 'button'; n.className = 'note-tab'; n.dataset.note = 'meeting'; n.textContent = state.savedNote;
-      workNotes.appendChild(n);
-    }
-    if (withNew) {
-      const n = document.createElement('button');
-      n.type = 'button'; n.className = 'note-tab new'; n.dataset.note = 'new'; n.textContent = '+ 새 메모';
-      workNotes.appendChild(n);
-    }
-    $('work-count').textContent = String((state.savedNote ? 1 : 0) + (state.capNote ? 1 : 0) || '');
+    };
+    if (state.draft || state.savedNote) add('meeting', state.savedNote || '새 메모');
+    if (state.capNote) add('event', state.capNote.title, '#e3f4ea');
+    $('work-count').textContent = String(((state.draft || state.savedNote) ? 1 : 0) + (state.capNote ? 1 : 0) || '');
   }
+  function openShelfGroup() { workNotes.hidden = false; shelf.querySelector('[data-sec="work"]').setAttribute('aria-expanded', 'true'); }
   function closeShelfGroups() { workNotes.hidden = true; shelf.querySelector('[data-sec="work"]').setAttribute('aria-expanded', 'false'); }
 
   // ───── 화면 흐름 ─────
@@ -388,7 +407,7 @@
     sheet.hidden = true; $('summary').hidden = true; shelf.hidden = true; closeShelfGroups();
     $('sheet-lines').innerHTML = ''; $('sheet-input').innerHTML = '';
     $('edge-zone').hidden = true; $('peek').hidden = true;
-    state.savedNote = null; state.capNote = null;
+    state.savedNote = null; state.capNote = null; state.draft = false;
     speak('p-lead', '박 팀장', '자, 회의 시작할게요. 서기는 받아 적어 주세요!');
     mission('<b>메모를 열어야 받아 적죠!</b> 펫을 누르면 책갈피가 나와요.');
     holdStill = true; petMode('idle', 60000);
@@ -403,14 +422,14 @@
       state.petClickHook = null;
       holdStill = false; hideBubble();
       shelf.hidden = false;
-      renderWorkNotes(true);
-      mission('<b>업무</b> 책갈피를 눌러서 <b>새 메모</b>를 만드세요.');
+      renderWorkNotes();
+      mission('<b>업무</b> 책갈피를 누르고, 맨 위 <b>+</b> 를 눌러 새 메모를 만드세요.');
       callOn(shelf.querySelector('[data-sec="work"]'));
       petSay(V('toWork'), 2200);
     };
     shelfHandler = (key) => {
-      if (key === 'work') { callOn(workNotes.hidden ? shelf.querySelector('[data-sec="work"]') : workNotes.querySelector('.new')); return; }
-      if (key === 'note:new') return openSheet(false);
+      if (key === 'work') { callOn(workNotes.hidden ? shelf.querySelector('[data-sec="work"]') : $('plus')); return; }
+      if (key === 'plus') return openSheet(false);
       if (['life', 'idea', 'add', 'gear'].includes(key)) { misclicks += 1; petSay(key === 'gear' ? V('gearLater') : V('wrongSec'), 1800); }
     };
     function openSheet(auto) {
@@ -418,7 +437,7 @@
       opened = true;
       stopTimer();
       state.petClickHook = null; holdStill = false; callOn(null);
-      shelf.hidden = false; closeShelfGroups(); renderWorkNotes(false);
+      shelf.hidden = false; state.draft = true; openShelfGroup(); renderWorkNotes('meeting');
       sheet.hidden = false;
       $('sheet-title').textContent = '주간 회의';
       const ms = Math.round(performance.now() - t0);
@@ -431,7 +450,7 @@
   }
   function nextLine(i) {
     if (i >= LINES.length) { stopTimer(); track('stage_complete', { stage: 1, score: state.score }); return setTimeout(stage2, 700); }
-    const line = LINES[i], limit = 20000;
+    const line = LINES[i], limit = [20000, 14000, 10000][i];
     speak(line.id, line.who, line.say);
     mission(`<b>받아쓰기 ${i + 1}/3</b> 메모지 아래 문장을 그대로 치고 Enter`);
     const box = $('sheet-input');
@@ -501,7 +520,8 @@
       await wait(560);
       sheet.hidden = true; sheet.classList.remove('folding');
       state.savedNote = '신규 앱 런칭';
-      renderWorkNotes(false);
+      renderWorkNotes();
+      closeShelfGroups();
       await showRelief();
       showSummary();
       addScore(byUser ? Math.round(30 + 30 * (left / limit)) : 5, $('summary'));
@@ -513,48 +533,75 @@
     }
   }
   // 오타가 있어도 피킷이 고쳐서 정리한다는 걸 보여 주는 팝업
+  const isMissed = (i) => !state.lines[i] || state.lines[i] === '(못 적음)' || (state.acc[i] ?? 0) < 0.25;
   function showRelief() {
-    const fixes = LINES.map((l, i) => ({ typed: state.lines[i] || '', target: l.memo }))
-      .filter((x) => norm(x.typed) !== norm(x.target));
+    const fixes = [], missed = [];
+    LINES.forEach((l, i) => {
+      if (isMissed(i)) missed.push(l.memo);
+      else if (norm(state.lines[i]) !== norm(l.memo)) fixes.push({ typed: state.lines[i], target: l.memo });
+    });
     const box = $('relief');
     box.innerHTML = '';
     const h3 = document.createElement('h3');
     const p = document.createElement('p');
-    if (fixes.length) {
+    if (missed.length) {
+      h3.textContent = '메모를 놓쳤어요';
+      p.textContent = fixes.length
+        ? '오타는 피킷이 고쳤지만, 적지 않은 내용은 피킷도 정리할 수 없어요.'
+        : '적지 않은 내용은 피킷도 정리할 수 없어요. 짧게라도 적어 두면 피킷이 정리해 줘요.';
+    } else if (fixes.length) {
       h3.textContent = '오타가 있어도 걱정 마세요!';
       p.textContent = '피킷이 알아서 정리해 드렸어요.';
+    } else {
+      h3.textContent = '오타 하나 없이 완벽해요!';
+      p.textContent = '피킷이 그대로 정리해 드렸어요.';
+    }
+    box.append(h3, p);
+    if (fixes.length) {
       const ul = document.createElement('ul');
       for (const f of fixes) {
         const li = document.createElement('li');
-        const del = document.createElement('del'); del.textContent = f.typed === '(못 적음)' ? '(놓친 문장)' : f.typed;
+        const del = document.createElement('del'); del.textContent = f.typed;
         const ins = document.createElement('ins'); ins.textContent = '→ ' + f.target;
         li.append(del, ins);
         ul.appendChild(li);
       }
-      box.append(h3, p, ul);
-    } else {
-      h3.textContent = '오타 하나 없이 완벽해요!';
-      p.textContent = '피킷이 그대로 정리해 드렸어요.';
-      box.append(h3, p);
+      box.appendChild(ul);
+    }
+    if (missed.length) {
+      const ul = document.createElement('ul');
+      ul.className = 'missed';
+      for (const m of missed) {
+        const li = document.createElement('li');
+        li.textContent = '✕ ' + m;
+        const small = document.createElement('small'); small.textContent = ' 기록 없음';
+        li.appendChild(small);
+        ul.appendChild(li);
+      }
+      box.appendChild(ul);
     }
     const ok = document.createElement('button');
     ok.type = 'button'; ok.className = 'btn primary'; ok.style.marginTop = '1rem'; ok.textContent = '확인';
     box.appendChild(ok);
     box.hidden = false;
-    track('typo_fixed', { lines_with_typos: fixes.length, avg_acc: Math.round((state.acc.reduce((a, b) => a + b, 0) / Math.max(1, state.acc.length)) * 100) });
+    track('typo_fixed', { lines_with_typos: fixes.length, missed: missed.length, avg_acc: Math.round((state.acc.reduce((x, y) => x + y, 0) / Math.max(1, state.acc.length)) * 100) });
     ok.focus();
     return new Promise((resolve) => {
       const close = () => { clearTimeout(t); box.hidden = true; resolve(); };
-      const t = setTimeout(close, fixes.length ? 6000 : 2500);
+      const t = setTimeout(close, fixes.length || missed.length ? 7000 : 2500);
       ok.onclick = close;
     });
   }
   const LEAD = { '0': '알림 없음', '30': '30분 전에 알려줄게요', '60': '1시간 전에 알려줄게요', '180': '3시간 전에 알려줄게요', '1440': '하루 전에 알려줄게요' };
   function showSummary() {
     const box = $('summary');
-    box.innerHTML = `<p class="ai-label">메모를 접어서 피킷이 정리했어요</p><dl><dt>키워드</dt><dd><span class="chip">신규 앱 런칭</span></dd><dt>요점</dt><dd>런칭일 확정, 시안 일정, 광고 예산</dd><dt>일정</dt><dd>12월 15일 (화) 앱 런칭<br>12월 8일 (화) 오후 3시 시안 제출</dd><dt>알람</dt><dd class="alarm-line" id="alarm-line">시안 제출 · ${LEAD[state.settings.preDeadline]}</dd></dl>`;
+    const has = (i) => !isMissed(i);
+    const points = [has(0) && '런칭일 확정', has(1) && '시안 일정', has(2) && '광고 예산'].filter(Boolean);
+    const dates = [has(0) && '12월 15일 (화) 앱 런칭', has(1) && '12월 8일 (화) 오후 3시 시안 제출'].filter(Boolean);
+    box.innerHTML = `<p class="ai-label">메모를 접어서 피킷이 정리했어요</p><dl><dt>키워드</dt><dd><span class="chip">신규 앱 런칭</span></dd><dt>요점</dt><dd>${points.join(', ') || '정리할 내용이 없어요'}</dd>${dates.length ? `<dt>일정</dt><dd>${dates.join('<br>')}</dd>` : ''}${has(1) ? `<dt>알람</dt><dd class="alarm-line" id="alarm-line">시안 제출 · ${LEAD[state.settings.preDeadline]}</dd>` : ''}</dl>`;
     box.hidden = false;
   }
+
 
   // 3단계: 설정 바꾸기 (탭을 찾아가야 한다)
   const SETTING_TABS = {
@@ -808,7 +855,7 @@
       petSay(V('alarmMiss'), 2600);
       maybeEnd();
     };
-    $('toast').onclick = respond;
+    $('toast-ok').onclick = respond;
     setTimeout(() => {
       fired = performance.now();
       if (variant === 'pet') petSay(V('alarm', leadWord), 0, respond);
@@ -831,7 +878,11 @@
     { key: 'dentist', title: '치과 예약', lines: ['12월 12일 오전 10시', '스케일링'] },
     { key: 'gift', title: '생일 선물 아이디어', lines: ['엄마: 목도리', '민지: 향초'] },
   ];
-  function meetingNote() { return { key: 'meeting', title: '주간 회의', lines: [...state.lines, '정리: 광고 예산 300만 원'] }; }
+  function meetingNote() {
+    const lines = state.lines.filter((_, i) => !isMissed(i));
+    if (!isMissed(2)) lines.push('정리: 광고 예산 300만 원');
+    return { key: 'meeting', title: '신규 앱 런칭', lines: lines.length ? lines : ['(적은 내용이 없어요)'] };
+  }
   function openNote(note) {
     sheet.hidden = false;
     $('sheet-title').textContent = note.title;
@@ -876,12 +927,15 @@
       lastWheel = now;
       idx = (idx + (e.deltaY > 0 ? 1 : -1) + recent.length) % recent.length;
       wheels += 1; qWheels += 1;
+      $('edge-hint').hidden = true;
       if (via === 'none') via = 'edge_peek';
       peek.hidden = false;
       renderPeek();
     };
     zone.hidden = !peekOn; peek.hidden = true;
-    zone.onmouseenter = () => { if (via === 'none') via = 'edge_peek'; renderPeek(); peek.hidden = false; };
+    const hint = $('edge-hint');
+    hint.hidden = !peekOn; hint.classList.remove('used');
+    zone.onmouseenter = () => { if (via === 'none') via = 'edge_peek'; hint.classList.add('used'); renderPeek(); peek.hidden = false; };
     zone.onwheel = onWheel; peek.onwheel = onWheel;
     peek.onmouseleave = () => { peek.hidden = true; };
     shelfHandler = (key) => {
@@ -901,7 +955,7 @@
       via = 'none'; qWheels = 0;
       speak(Q.id, Q.who, Q.say);
       mission(peekOn
-        ? `<b>기습 질문 ${q + 1}/2</b> 화면 <b>왼쪽 끝</b>에 마우스를 대고 <b>휠을 굴리면</b> 최근 메모가 넘어가요. 업무 책갈피에서 찾아도 돼요.`
+        ? `<b>기습 질문 ${q + 1}/2</b> 화면 왼쪽 끝 <b>보라색 줄</b>에 마우스를 올리고 <b>휠을 굴려</b> 최근 메모를 넘겨 보세요. 업무 책갈피에서 찾아도 돼요.`
         : `<b>기습 질문 ${q + 1}/2</b> 업무 책갈피에서 메모를 찾으세요. (가장자리 미리보기는 설정에서 꺼져 있어요)`);
       foot.innerHTML = Q.options.map((t) => `<button type="button" class="btn" data-a="${t}">${t}</button>`).join('');
       const limit = 18000, t0 = performance.now();
@@ -926,7 +980,7 @@
       state.findMs = found.length ? Math.round(found.reduce((a, b) => a + b, 0) / found.length) : null;
       track('peek_scroll', { wheels, used: wheels > 0 });
       track('stage_complete', { stage: 5, score: state.score });
-      setTimeout(() => { foot.remove(); zone.hidden = true; peek.hidden = true; sheet.hidden = true; stage6(); }, 600);
+      setTimeout(() => { foot.remove(); zone.hidden = true; peek.hidden = true; sheet.hidden = true; $('edge-hint').hidden = true; stage6(); }, 600);
     }
   }
 

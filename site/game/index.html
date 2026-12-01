@@ -104,6 +104,7 @@
     </div>
 
     <div class="edge-zone" id="edge-zone" hidden></div>
+    <div class="edge-hint" id="edge-hint" hidden aria-hidden="true"><i class="edge-glow"></i><div class="edge-tip"><svg width="26" height="38" viewBox="0 0 26 38" aria-hidden="true"><rect x="1.5" y="1.5" width="23" height="35" rx="11.5" fill="#fff" stroke="#262038" stroke-width="2"/><rect class="wheel" x="11" y="7" width="4" height="9" rx="2" fill="#6b3fd0"/></svg><p><b>← 화면 끝에 마우스를 대고</b>휠을 굴려 보세요</p></div></div>
     <aside class="peek" id="peek" hidden aria-label="최근 메모 미리보기"></aside>
   </section>
 
@@ -119,10 +120,11 @@
         <article class="mail-view" id="mail-view"><p class="mail-empty">메일을 누르면 내용이 보여요.</p></article>
       </div>
     </div>
-    <button type="button" class="toast" id="toast" hidden>
+    <div class="toast" id="toast" hidden role="alert">
       <img src="../assets/icon-64.png" alt="" width="28" height="28">
       <span><b>PeeKit</b>‘시안 제출’ 마감 1시간 전이에요</span>
-    </button>
+      <button type="button" class="toast-ok" id="toast-ok">확인</button>
+    </div>
   </section>
 
   <!-- 결과 -->
@@ -155,7 +157,10 @@
 
   <!-- 섹션 책갈피 (실제 앱처럼 오른쪽 끝) -->
   <nav class="shelf" id="shelf" hidden aria-label="책갈피">
-    <button type="button" class="shelf-icon" id="gear" aria-label="설정"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <div class="shelf-top">
+      <button type="button" class="shelf-icon" id="gear" aria-label="설정"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button type="button" class="shelf-plus" id="plus" aria-label="새 메모">+</button>
+    </div>
     <div class="sec-group" id="sec-work">
       <button type="button" class="sec-tab" data-sec="work" style="--tc:#cfe3dd" aria-expanded="false">업무<span class="sec-count" id="work-count"></span></button>
       <div class="sec-notes" id="work-notes" hidden></div>

@@ -142,7 +142,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mails small { color: var(--muted); font-weight: 400; }
 .toast {
   position: absolute; right: 18px; bottom: 18px; z-index: 9;
-  display: flex; align-items: center; gap: .7rem; width: 300px; padding: .8rem 1rem;
+  display: flex; align-items: center; gap: .7rem; width: 360px; padding: .8rem 1rem;
   text-align: left; background: #2f2a44; color: #fff; border: 0; border-radius: 12px;
   box-shadow: 0 16px 30px -16px #000a; animation: rise .25s ease-out;
 }
@@ -212,9 +212,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-height: 640px) { .room-art { max-height: 300px; } }
 
 /* ───── 실제 앱 모양: 섹션 책갈피 ───── */
-.shelf { position: absolute; right: 0; top: 76px; z-index: 12; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; animation: shelf-in .25s ease-out; }
+.shelf { position: absolute; right: 0; top: 142px; z-index: 12; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; animation: shelf-in .25s ease-out; }
 @keyframes shelf-in { from { transform: translateX(100%); } }
-.shelf-icon { width: 34px; height: 34px; display: grid; place-items: center; margin-bottom: 4px; color: #fff; background: #262038; border: 0; border-radius: 9px 0 0 9px; }
+.shelf-top { display: flex; gap: 6px; margin-bottom: 6px; padding-right: 4px; }
+.shelf-icon, .shelf-plus { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 9px; box-shadow: 0 2px 6px #26203826; }
+.shelf-icon { color: #fff; background: #262038; }
+.shelf-plus { font-size: 1.4rem; line-height: 1; color: var(--ink); background: #fff; }
 .sec-group { display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 4px; }
 .sec-tab {
   position: relative; width: 38px; min-height: 76px; padding: 12px 0;
@@ -229,16 +232,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sec-count:empty { display: none; }
 .call { animation: call 1s ease-in-out infinite; }
 @keyframes call { 50% { box-shadow: 0 0 0 5px #6b3fd055; } }
-.sec-notes { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; }
+.sec-notes { display: flex; flex-direction: row-reverse; gap: 5px; }
 .note-tab {
-  width: 30px; min-height: 64px; padding: 8px 0; writing-mode: vertical-rl; font-size: .75rem; font-weight: 600;
-  color: var(--sheet-ink, #65532b); background: var(--sheet-bg, #fff9df); border: 1px solid var(--sheet-head, #f5df87); border-radius: 7px 0 0 7px; touch-action: none;
+  width: 36px; min-height: 104px; padding: 10px 0; writing-mode: vertical-rl; font-size: .8125rem; font-weight: 700; letter-spacing: .06em; cursor: grab;
+  color: #262038; background: var(--note-c, var(--sheet-bg, #fff9df)); border: 1.5px solid #3b3046; border-radius: 8px; box-shadow: 0 3px 8px -4px #26203866; touch-action: none;
 }
 .note-tab.new { color: var(--violet); background: #fff; border-color: #e2d6fb; }
 
 /* ───── 실제 앱 모양: 기본 메모지 ───── */
 .sheet {
-  position: absolute; right: 88px; top: 64px; z-index: 11; width: 340px;
+  position: absolute; right: 104px; top: 64px; z-index: 11; width: 340px;
   display: flex; flex-direction: column; background: var(--sheet-bg, #fff9df); color: #18181b;
   border-radius: 4px; box-shadow: 0 18px 36px -20px #26203877, 0 0 0 1px #f0e3b0;
   animation: sheet-in .2s ease-out;
@@ -269,7 +272,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* 접은 뒤 정리 카드 */
 .summary {
-  position: absolute; right: 88px; top: 64px; z-index: 11; width: 320px;
+  position: absolute; right: 104px; top: 64px; z-index: 11; width: 320px;
   padding: 1rem 1.1rem; background: #fff; border-radius: 16px; box-shadow: 0 18px 36px -20px #26203877;
   font-size: .9375rem; animation: sheet-in .25s ease-out;
 }
@@ -370,3 +373,31 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .intro-pets { gap: 1.6rem; }
 .intro-pets .sprite { --size: 72px; }
 .note-tab.trash-ready { color: #fff; background: var(--bad); border-color: var(--bad); }
+
+.note-tab.new-born { animation: born .35s ease-out; }
+@keyframes born { from { transform: translateX(30px); opacity: 0; } }
+.toast span { flex: 1; }
+.toast-ok { padding: .35rem .8rem; font-size: .8125rem; font-weight: 700; color: #2f2a44; background: #fff; border: 0; border-radius: 8px; }
+.bubble .bubble-ok { display: block; margin: .45rem auto 0; padding: .3rem .9rem; font-size: .8125rem; font-weight: 700; color: #fff; background: var(--violet); border: 0; border-radius: 8px; }
+
+/* 책갈피가 열려 있을 때 펫은 책갈피 위에 앉는다 */
+.walker.perched .sprite.big { display: none; }
+.perch-img { display: none; height: 64px; width: auto; pointer-events: auto; cursor: pointer; }
+.walker.perched .perch-img { display: block; }
+.walker.perched .bubble { bottom: 74px; }
+
+/* 가장자리 미리보기 안내 */
+.edge-hint { position: absolute; left: 0; top: 22%; height: 46%; z-index: 7; pointer-events: none; }
+.edge-glow { position: absolute; left: 0; top: 0; bottom: 0; width: 10px; border-radius: 0 8px 8px 0; background: var(--violet); animation: glow 1.2s ease-in-out infinite; }
+@keyframes glow { 50% { opacity: .35; box-shadow: 0 0 0 0 #6b3fd000; } 0%, 100% { opacity: .95; box-shadow: 4px 0 18px #6b3fd088; } }
+.edge-tip { position: absolute; left: 22px; top: 50%; translate: 0 -50%; display: flex; align-items: center; gap: .6rem; width: max-content; padding: .6rem .85rem; background: #fff; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--ink); animation: nudge 1.2s ease-in-out infinite; }
+.edge-tip p { margin: 0; font-size: .875rem; line-height: 1.4; }
+.edge-tip b { display: block; }
+@keyframes nudge { 50% { transform: translateX(-6px); } }
+.edge-tip .wheel { animation: wheel 1.2s ease-in-out infinite; }
+@keyframes wheel { 50% { transform: translateY(6px); } }
+.edge-hint.used .edge-tip { display: none; }
+
+.relief ul + ul { margin-top: .7rem; }
+.relief ul.missed li { color: var(--muted); }
+.relief ul.missed small { color: var(--bad); font-weight: 600; }
