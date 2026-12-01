@@ -22,7 +22,7 @@
   <header class="hud" id="hud" hidden>
     <a class="hud-brand" href="../"><img src="../assets/icon-64.png" alt="" width="26" height="26">막내 서기의 회의록</a>
     <ol class="steps" id="steps" aria-label="진행 단계">
-      <li>받아쓰기</li><li>정리</li><li>알람</li><li>마감</li><li>기습 질문</li>
+      <li>메모 열기</li><li>접기</li><li>설정</li><li>마감</li><li>기습 질문</li>
     </ol>
     <span class="score" id="score" aria-live="polite">0점</span>
     <button type="button" class="mute" id="mute" aria-pressed="false">펫 조용히</button>
@@ -108,17 +108,7 @@
       <p class="mission" id="mission"></p>
     </div>
 
-    <aside class="memo" id="memo">
-      <div class="memo-tab">업무</div>
-      <p class="memo-title">주간 회의</p>
-      <ol class="memo-lines" id="memo-lines"></ol>
-      <div class="ai" id="ai" hidden></div>
-      <div class="memo-foot" id="memo-foot"></div>
-    </aside>
-
-    <!-- 가장자리 미리보기용 (5단계) -->
     <div class="edge-zone" id="edge-zone" hidden></div>
-    <button type="button" class="bookmark" id="bookmark" hidden>회의 메모</button>
     <aside class="peek" id="peek" hidden aria-label="최근 메모 미리보기"></aside>
   </section>
 
@@ -163,6 +153,53 @@
       </div>
     </div>
   </section>
+
+  <!-- 섹션 책갈피 (실제 앱처럼 오른쪽 끝) -->
+  <nav class="shelf" id="shelf" hidden aria-label="책갈피">
+    <button type="button" class="shelf-icon" id="gear" aria-label="설정"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <div class="sec-group" id="sec-work">
+      <button type="button" class="sec-tab" data-sec="work" style="--tc:#cfe3dd" aria-expanded="false">업무<span class="sec-count" id="work-count"></span></button>
+      <div class="sec-notes" id="work-notes" hidden></div>
+    </div>
+    <button type="button" class="sec-tab" data-sec="life" style="--tc:#cbdccc">생활</button>
+    <button type="button" class="sec-tab" data-sec="idea" style="--tc:#f4d3cd">아이디어</button>
+    <button type="button" class="sec-tab add" data-sec="add">섹션 추가</button>
+  </nav>
+
+  <!-- 메모지 (실제 기본 메모 모양) -->
+  <section class="sheet" id="sheet" hidden aria-label="메모지">
+    <header class="sheet-head">
+      <span class="sheet-icon" aria-hidden="true">+</span>
+      <span class="sheet-title" id="sheet-title">제목</span>
+      <span class="sheet-icon" aria-hidden="true">⋯</span>
+      <button type="button" class="sheet-fold" id="fold" aria-label="메모 접기"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>접기</button>
+    </header>
+    <div class="sheet-body">
+      <ol class="sheet-lines" id="sheet-lines"></ol>
+      <div class="sheet-input" id="sheet-input"></div>
+    </div>
+    <footer class="sheet-foot" aria-hidden="true"><span>Aa</span><span class="dots"><i style="background:#fff9df"></i><i style="background:#fde4ec"></i><i style="background:#e3f0ff"></i><i style="background:#e8f5e3"></i></span></footer>
+  </section>
+
+  <!-- 접은 뒤 정리 카드 -->
+  <aside class="summary" id="summary" hidden aria-label="AI 정리"></aside>
+
+  <!-- 설정 -->
+  <div class="modal" id="settings" hidden>
+    <div class="panel" role="dialog" aria-label="설정">
+      <header class="panel-head"><h3>설정</h3><p>추천 기본값이 맞춰져 있어요. 필요한 것만 바꾸세요.</p></header>
+      <div class="panel-body">
+        <div class="stabs" role="tablist" id="stabs">
+          <button type="button" role="tab" data-tab="pet" aria-selected="true">펫 · 캐릭터</button>
+          <button type="button" role="tab" data-tab="screen" aria-selected="false">화면</button>
+          <button type="button" role="tab" data-tab="alarm" aria-selected="false">자동 정리 · 알람</button>
+          <button type="button" role="tab" data-tab="etc" aria-selected="false">기타</button>
+        </div>
+        <div class="spanes" id="spanes"></div>
+      </div>
+      <footer class="panel-foot"><button type="button" class="btn primary" id="settings-done">저장하고 닫기</button></footer>
+    </div>
+  </div>
 
   <!-- 펫 -->
   <div class="floor" id="floor" aria-hidden="true">
