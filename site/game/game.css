@@ -172,7 +172,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cta { display: flex; flex-wrap: wrap; gap: .6rem; }
 
 /* ───── 펫 ───── */
-.floor { position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 10; pointer-events: none; }
+.floor { position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 13; pointer-events: none; }
 .walker { position: absolute; left: 0; bottom: 6px; width: 96px; }
 .sprite {
   --size: 96px; --frames: 1; --fps: 5;
@@ -401,3 +401,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .relief ul + ul { margin-top: .7rem; }
 .relief ul.missed li { color: var(--muted); }
 .relief ul.missed small { color: var(--bad); font-weight: 600; }
+
+.notion-up { margin-top: .9rem; width: 100%; gap: .5rem; }
+.notion-up.done { color: var(--good); background: #eef8f2; border-color: var(--good); }
+.notion-n { display: inline-grid; place-items: center; width: 20px; height: 20px; font: 700 .8125rem/1 Georgia, serif; color: #111; background: #fff; border: 1.5px solid #111; border-radius: 4px; }

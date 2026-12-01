@@ -44,7 +44,7 @@
   function resetState() {
     state = {
       pet: null, score: 0, stage: 0, lines: [], spm: [], acc: [], reaction: null, findMs: null,
-      muted: $('mute').getAttribute('aria-pressed') === 'true', settings: { ...DEFAULTS }, petClickHook: null,
+      muted: false, settings: { ...DEFAULTS }, petClickHook: null,
     };
   }
   resetState();
@@ -127,6 +127,7 @@
         setDeadline: '마감 알림이 아직이에요! 알람 탭을 봐 주세요!', setSound: '펫 효과음이 아직 켜져 있어요!', setDone: '설정 완료! 알람도 30분 전으로 바꿨어요!', setLate: '시간이 지났어요! 일부만 바뀌었어요!',
         capAsk: '중요한 메일은 캡처해서 저한테 주세요!', capDrag: '그 캡처를 저한테 끌어다 놓아 주세요!', capWrong: '이건 할 일이 아닌 것 같아요! 다른 메일을 봐 주세요!', capRight: '사진 속 일정을 찾았어요! 12월 15일 오후 4시, 5층 대회의실이에요!', capAuto: '시간이 없어서 제가 담아 뒀어요!',
         alarm: (m) => `${m} 뒤에 ‘시안 제출’ 마감이에요! 눌러서 확인해요!`, alarmDone: '시안 제출 완료! 해냈어요!', alarmMore: '시안 제출 완료! 메일도 마저 해요!', alarmMiss: '알람을 놓쳤어요! 다행히 선임님이 연장해 주셨대요!',
+        notionDone: '노션에 올렸어요! 팀원들도 바로 볼 수 있어요!',
         trashAsk: '다 끝낸 메모는 책갈피를 위로 끌어 버려요!', trashDone: '깔끔하게 치웠어요!', trashAuto: '제가 대신 치워 뒀어요!', result: (t) => `${t}! 오늘 정말 수고하셨어요!`,
       },
     },
@@ -141,6 +142,7 @@
         setDeadline: '마감 알림 아직이야. 알람 탭 봐.', setSound: '내 소리 아직 켜져 있잖아.', setDone: '설정 끝. 30분 전에 내가 부를게.', setLate: '늦었어. 반만 바뀌었네.',
         capAsk: '중요한 메일만 캡처해서 줘. 쓸데없는 건 사절.', capDrag: '그거 나한테 끌어다 놔.', capWrong: '이건 할 일 아니잖아. 다시 골라.', capRight: '찾았어. 12월 15일 오후 4시, 5층 대회의실.', capAuto: '시간 없으니까 내가 넣어 뒀어.',
         alarm: (m) => `${m} 뒤 ‘시안 제출’ 마감. 두 번 말 안 한다.`, alarmDone: '시안 제출 끝. 이제 좀 쉬어.', alarmMore: '시안은 끝. 메일도 마저 해.', alarmMiss: '놓쳤잖아. 선임이 연장해 줬대. 운 좋네.',
+        notionDone: '노션에 올렸어. 이제 다들 알아서 보겠지.',
         trashAsk: '끝난 메모는 위로 끌어서 버려. 쌓아 두지 마.', trashDone: '치웠네. 깔끔.', trashAuto: '내가 치웠어. 츄르 하나.', result: (t) => `${t}. 수고했어. 나도 잔다.`,
       },
     },
@@ -155,6 +157,7 @@
         setDeadline: '마감 알림이 아직이에요. 알람 탭을 봐 주세요.', setSound: '효과음이 아직 켜져 있어요.', setDone: '정리했어요. 30분 전에 알려 드릴게요.', setLate: '시간이 지나서 일부만 바뀌었어요.',
         capAsk: '중요한 메일은 캡처해서 저한테 주세요.', capDrag: '그 캡처를 저한테 끌어다 놓아 주세요.', capWrong: '이건 할 일이 아닌 것 같아요. 다른 메일을 볼까요?', capRight: '사진 속 일정을 찾았어요. 12월 15일 오후 4시, 5층 대회의실이에요.', capAuto: '시간이 없어서 제가 담아 뒀어요.',
         alarm: (m) => `${m} 뒤 ‘시안 제출’ 마감이에요. 준비됐어요?`, alarmDone: '잘하셨어요! 시안 제출 완료예요.', alarmMore: '시안 제출 완료! 메일도 마저 해요.', alarmMiss: '알람을 놓쳤어요. 선임님이 연장해 주셨대요.',
+        notionDone: '노션에 올렸어요. 다들 바로 볼 수 있어요.',
         trashAsk: '다 끝낸 메모는 책갈피를 위로 끌어서 버려요.', trashDone: '깔끔해졌어요!', trashAuto: '제가 대신 치워 뒀어요.', result: (t) => `${t}! 오늘 하루도 수고 많으셨어요.`,
       },
     },
@@ -169,6 +172,7 @@
         setDeadline: '주인님, 마감 알림이 아직입니다. 알람 탭을 보시지요.', setSound: '제 소리가 아직 켜져 있습니다.', setDone: '설정을 마쳤습니다. 30분 전에 알려 드리겠습니다.', setLate: '시간이 지나 일부만 바뀌었습니다.',
         capAsk: '주인님, 중요한 메일은 캡처해서 제게 건네주십시오.', capDrag: '그 캡처를 제게 끌어다 놓아 주십시오.', capWrong: '주인님, 이것은 할 일이 아닌 듯합니다.', capRight: '찾았습니다. 12월 15일 오후 4시, 5층 대회의실입니다.', capAuto: '시간이 없어 제가 담아 두었습니다.',
         alarm: (m) => `주인님, ${m} 뒤 ‘시안 제출’ 마감입니다. 슬슬 준비하시지요.`, alarmDone: '시안 제출을 마치셨습니다. 훌륭하십니다.', alarmMore: '시안은 마치셨습니다. 메일도 마저 보시지요.', alarmMiss: '알람을 놓치셨습니다. 다행히 선임님께서 연장해 주셨답니다.',
+        notionDone: '노션에 정리해 올려 두었습니다, 주인님.',
         trashAsk: '끝난 메모는 책갈피를 위로 끌어 치우시지요.', trashDone: '깔끔히 치워 두었습니다.', trashAuto: '제가 대신 치워 두었습니다.', result: (t) => `${t}. 오늘도 수고 많으셨습니다, 주인님.`,
       },
     },
@@ -183,6 +187,7 @@
         setDeadline: '마감 알림이 그대로일세. 알람 탭을 보게.', setSound: '내 울음소리가 아직 켜져 있구먼.', setDone: '설정 끝일세. 30분 전에 내가 부르겠네.', setLate: '늦었구먼. 절반만 바뀌었네.',
         capAsk: '중요한 메일만 캡처해서 내게 던지게.', capDrag: '그걸 내게 끌어다 놓게.', capWrong: '이건 할 일이 아닐세. 다시 고르게.', capRight: '찾았네. 12월 15일 오후 4시, 5층 대회의실일세.', capAuto: '시간이 없으니 내가 넣어 뒀구먼.',
         alarm: (m) => `‘시안 제출’ 마감까지 ${m} 남았네. 슬슬 준비하게.`, alarmDone: '시안 제출 끝일세. 잘했구먼.', alarmMore: '시안은 끝났네. 메일도 마저 하게.', alarmMiss: '알람을 놓쳤구먼. 선임이 연장해 줬다네.',
+        notionDone: '노션에 올렸네. 다들 보라고 하게.',
         trashAsk: '끝난 메모는 위로 끌어서 버리게. 쌓아 두지 말고.', trashDone: '깔끔하구먼.', trashAuto: '내가 치웠네. 고맙다는 말은 됐네.', result: (t) => `${t}일세. 오늘 고생 많았네.`,
       },
     },
@@ -197,6 +202,7 @@
         setDeadline: '마감 알림이 아직이다요. 알람 탭 봐요.', setSound: '내 소리 아직 켜져 있다요.', setDone: '챙겨 뒀다요. 30분 전에 알려 줄게요.', setLate: '어어… 시간 지나서 반만 바뀌었다요.',
         capAsk: '중요한 메일은 캡처해서 나한테 줘요.', capDrag: '그거 나한테 끌어다 놔요.', capWrong: '어라… 이건 할 일 아닌 것 같다요.', capRight: '찾았다요. 12월 15일 오후 4시, 5층 대회의실이다요.', capAuto: '시간 없어서 내가 담아 뒀다요.',
         alarm: (m) => `${m} 뒤 ‘시안 제출’ 마감이다요. 눌러서 확인해요.`, alarmDone: '시안 제출 끝났다요. 잘했다요.', alarmMore: '시안은 끝났다요. 메일도 마저 해요.', alarmMiss: '어어… 알람 놓쳤다요. 선임님이 연장해 줬대요.',
+        notionDone: '노션에 퐁 올려 뒀다요.',
         trashAsk: '다 끝난 메모는 위로 끌어서 버려요. 조약돌처럼 퐁.', trashDone: '깔끔해졌다요.', trashAuto: '내가 대신 치웠다요.', result: (t) => `${t}다요. 이제 조개 소리 들을 시간…`,
       },
     },
@@ -279,54 +285,61 @@
     petSay(V('poke'));
   });
 
+  // 펫 자리: 책갈피가 펼쳐졌거나 메모지가 열려 있으면 책갈피 위에 앉고, 아니면 바닥에 선다.
+  // 애니메이션 프레임과 상관없이 화면이 바뀌는 즉시 맞춘다 (움직임 줄이기 설정이나 탭 전환에도 사라지지 않게).
+  function syncPet() {
+    if (!state.pet) return false;
+    const perched = isPerched();
+    const usePerchArt = perched && PERCH.has(state.pet);
+    walker.classList.toggle('perched', usePerchArt);
+    if (usePerchArt && !perchImg.src.includes(state.pet)) perchImg.src = `../assets/perched/${state.pet}.webp`;
+    if (perched) {
+      const topY = shelf.offsetTop + shelf.querySelector('.shelf-top').offsetTop;
+      px = frame.clientWidth - 100;
+      const lift = usePerchArt ? 2 : 20;
+      walker.style.transform = `translate(${px}px, ${topY - (frame.clientHeight - 6) + lift}px)`;
+      petEl.classList.remove('flip');
+    } else {
+      px = Math.min(Math.max(px, 8), frame.clientWidth - 160);
+      walker.style.transform = `translateX(${px}px)`;
+    }
+    placeBubble();
+    return perched;
+  }
+  new MutationObserver(() => syncPet()).observe(frame, { subtree: true, attributes: true, attributeFilter: ['hidden', 'data-screen'] });
+  addEventListener('resize', () => syncPet());
+
   let last = performance.now();
   function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (state.pet && !reduce) {
-      const max = frame.clientWidth - 160;
-      const perched = isPerched();
-      walker.classList.toggle('perched', perched && PERCH.has(state.pet));
-      if (perched) {
-        if (PERCH.has(state.pet) && !perchImg.src.includes(state.pet)) perchImg.src = `../assets/perched/${state.pet}.webp`;
-        // 책갈피 맨 윗줄 바로 위에 앉는다 (레이아웃 좌표라 화면 배율과 상관없다).
-        const topY = shelf.offsetTop + shelf.querySelector('.shelf-top').offsetTop;
-        px = frame.clientWidth - 100;
-        const lift = PERCH.has(state.pet) ? 2 : 20;
-        walker.style.transform = `translate(${px}px, ${topY - (frame.clientHeight - 6) + lift}px)`;
-        petEl.classList.remove('flip');
+    try {
+      if (state.pet && !syncPet() && !reduce) {
+        const max = frame.clientWidth - 160;
+        if (holdStill) {
+          // 펫을 눌러야 하는 순간에는 제자리에 서 있는다.
+        } else if (mode === 'walk') {
+          px += dir * 42 * dt;
+          if (px <= 8 || px >= max) { dir *= -1; px = Math.min(Math.max(px, 8), max); }
+          if (now > modeUntil) petMode('idle', 3000 + Math.random() * 2500);
+        } else if (now > modeUntil) {
+          if (Math.random() < 0.4) dir *= -1;
+          petMode('walk', 5000 + Math.random() * 5000);
+        }
+        walker.style.transform = `translateX(${px}px)`;
+        petEl.classList.toggle('flip', dir < 0 && mode === 'walk' && !holdStill);
         placeBubble();
-        requestAnimationFrame(loop);
-        return;
+        if (frame.dataset.screen === 'meeting' && bubble.hidden && !holdStill && now - lastChat > 15000) {
+          petSay(V('cheer'));
+        }
       }
-      if (holdStill) {
-        // 펫을 눌러야 하는 순간에는 제자리에 서 있는다.
-      } else if (mode === 'walk') {
-        px += dir * 42 * dt;
-        if (px <= 8 || px >= max) { dir *= -1; px = Math.min(Math.max(px, 8), max); }
-        if (now > modeUntil) petMode('idle', 3000 + Math.random() * 2500);
-      } else if (now > modeUntil) {
-        if (Math.random() < 0.4) dir *= -1;
-        petMode('walk', 5000 + Math.random() * 5000);
-      }
-      walker.style.transform = `translateX(${px}px)`;
-      petEl.classList.toggle('flip', dir < 0 && mode === 'walk' && !holdStill);
-      placeBubble();
-      if (frame.dataset.screen === 'meeting' && bubble.hidden && !holdStill && now - lastChat > 15000) {
-        petSay(V('cheer'));
-      }
+    } catch (err) {
+      // 한 프레임의 오류로 펫이 멈추지 않게 한다.
     }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
 
-  $('mute').addEventListener('click', (e) => {
-    state.muted = !state.muted;
-    e.currentTarget.setAttribute('aria-pressed', String(state.muted));
-    e.currentTarget.textContent = state.muted ? '펫 말 걸기' : '펫 조용히';
-    if (state.muted && !bubbleClick) hideBubble();
-    track('pet_mute', { stage: state.stage, muted: state.muted, pet: state.pet });
-  });
 
   // ───── 한글 타수·정확도 ─────
   const DOUBLE_VOWEL = new Set([9, 10, 11, 14, 15, 16, 19]);
@@ -500,12 +513,12 @@
   function stage2() {
     setStep(2);
     $('sheet-input').innerHTML = '';
-    speak('p-lead', '박 팀장', '좋아요, 회의 끝! 요약은 바로 올려 줄 수 있죠?');
-    mission('<b>메모를 접으면</b> 피킷이 키워드, 요점, 일정, 알람을 알아서 정리해요. 메모지 위의 <b>접기</b>를 누르세요.');
+    speak('p-lead', '박 팀장', '좋아요, 회의 끝! 회의록은 노션에 올려 주세요.');
+    mission('<b>메모를 접으면</b> 피킷이 키워드, 요점, 일정, 알람을 정리해요. 정리되면 <b>노션에 올리기</b>를 누르세요.');
     const foldBtn = $('fold');
     callOn(foldBtn);
     foldBtn.focus();
-    const limit = 12000, t0 = performance.now();
+    const limit = 20000, t0 = performance.now();
     let finished = false;
     const timerRef = startTimer(limit, () => finish(false));
     foldBtn.onclick = () => finish(true);
@@ -524,12 +537,35 @@
       closeShelfGroups();
       await showRelief();
       showSummary();
-      addScore(byUser ? Math.round(30 + 30 * (left / limit)) : 5, $('summary'));
-      speak('p-lead', '박 팀장', byUser ? '벌써요? 일정이랑 알람까지 정리됐네.' : '음… 일단 넘어갈게요.');
+      addScore(byUser ? Math.round(20 + 20 * (left / limit)) : 5, $('summary'));
       track('memo_fold', { by_user: byUser, time_ms: Math.round(performance.now() - t0) });
-      track('stage_complete', { stage: 2, score: state.score });
-      await wait(1800);
-      stage3();
+      // 정리된 회의록을 노션에 올린다
+      const up = document.createElement('button');
+      up.type = 'button'; up.className = 'btn primary notion-up';
+      up.innerHTML = '<span class="notion-n" aria-hidden="true">N</span>노션에 올리기';
+      $('summary').appendChild(up);
+      callOn(up); up.focus();
+      const t1 = performance.now(), upLimit = 10000;
+      const upTimer = startTimer(upLimit, () => upload(false));
+      up.onclick = () => upload(true);
+      let uploaded = false;
+      async function upload(byClick) {
+        if (uploaded) return;
+        uploaded = true;
+        stopTimer(); callOn(null);
+        const leftUp = upTimer.left();
+        up.disabled = true;
+        up.innerHTML = '<span class="notion-n" aria-hidden="true">N</span>' + (byClick ? '노션에 올렸어요' : '시간이 지나 못 올렸어요');
+        up.classList.toggle('done', byClick);
+        addScore(byClick ? Math.round(20 + 20 * (leftUp / upLimit)) : 0, up);
+        speak('p-lead', '박 팀장', byClick ? '노션에서 바로 봤어요. 일정이랑 알람까지 정리됐네요.' : '음… 회의록은 나중에라도 올려 줘요.');
+        petMode('react', 1200);
+        petSay(byClick ? V('notionDone') : V('miss'), 2200);
+        track('notion_upload', { done: byClick, time_ms: Math.round(performance.now() - t1) });
+        track('stage_complete', { stage: 2, score: state.score });
+        await wait(2000);
+        stage3();
+      }
     }
   }
   // 오타가 있어도 피킷이 고쳐서 정리한다는 걸 보여 주는 팝업
@@ -675,6 +711,7 @@
 
   function stage3() {
     setStep(3);
+    $('summary').querySelector('.notion-up')?.remove();
     speak('p-senior', '윤 선임', '마감 알림은 30분 전이면 충분해요. 그리고 회의 중엔 펫 소리 꺼 주세요!');
     mission('<span class="todo" id="todo"><span data-k="preDeadline">마감 미리 알림 30분 전</span><span data-k="petSound">펫 효과음 끄기</span></span>책갈피 맨 위 <b>설정</b>에서 두 가지를 바꾸고 저장하세요.');
     callOn($('gear'));
@@ -1029,7 +1066,7 @@
       done = true;
       stopTimer(); callOn(null);
       tab.onpointerdown = tab.onpointermove = tab.onpointerup = null;
-      const gone = () => { state.savedNote = null; renderWorkNotes(false); };
+      const gone = () => { state.savedNote = null; state.draft = false; renderWorkNotes(); };
       tab.classList.add('trash-ready'); tab.textContent = '버리기';
       const anim = tab.animate([{ transform: 'translateY(-40px)', opacity: 1 }, { transform: 'translateY(-110px)', opacity: 0 }], { duration: 320, easing: 'ease-out' });
       anim.finished.then(gone, gone);
@@ -1044,9 +1081,9 @@
 
   // 결과
   const RANKS = [
-    [560, '에이스 서기', '팀장님이 다음 회의도 맡기고 싶어 해요.'],
-    [430, '일 잘하는 막내', '이 정도면 수습 딱지 떼도 되겠어요.'],
-    [300, '꼼꼼한 막내', '조금만 빨라지면 에이스예요.'],
+    [600, '에이스 서기', '팀장님이 다음 회의도 맡기고 싶어 해요.'],
+    [460, '일 잘하는 막내', '이 정도면 수습 딱지 떼도 되겠어요.'],
+    [320, '꼼꼼한 막내', '조금만 빨라지면 에이스예요.'],
     [0, '허둥지둥 막내', '괜찮아요, 첫 주잖아요. 피킷이 있으니까요.'],
   ];
   function results() {
