@@ -72,7 +72,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .choose { flex-direction: column; align-items: center; justify-content: center; padding: 2rem 2rem 6rem; text-align: center; }
 .choose h2 { margin: 0; font: 400 2.4rem/1.2 var(--display); }
 .sub { margin: .5rem 0 2rem; color: var(--muted); }
-.pets { display: grid; grid-template-columns: repeat(4, 168px); gap: 1rem; }
+.pets { display: grid; grid-template-columns: repeat(3, 210px); gap: .9rem; }
 .pet-card {
   display: grid; justify-items: center; gap: .1rem; padding: 1.1rem .5rem 1rem;
   background: #fff; border: 2px solid var(--line); border-radius: 22px;
@@ -114,7 +114,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .talk b { display: block; font-size: .8125rem; font-weight: 600; color: var(--violet); }
 .mission { order: -1; margin: 0 0 .6rem; font-size: .9375rem; color: var(--muted); min-height: 1.5em; }
-.room > .choices { order: -1; margin: 0 0 .75rem; }
+.room > .choices { order: 0; margin: .9rem 0 0; }
 .mission b { color: var(--ink); }
 
 /* ───── 바탕화면 ───── */
@@ -232,21 +232,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sec-notes { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; }
 .note-tab {
   width: 30px; min-height: 64px; padding: 8px 0; writing-mode: vertical-rl; font-size: .75rem; font-weight: 600;
-  color: #65532b; background: #fff9df; border: 1px solid #f5df87; border-radius: 7px 0 0 7px;
+  color: var(--sheet-ink, #65532b); background: var(--sheet-bg, #fff9df); border: 1px solid var(--sheet-head, #f5df87); border-radius: 7px 0 0 7px; touch-action: none;
 }
 .note-tab.new { color: var(--violet); background: #fff; border-color: #e2d6fb; }
 
 /* ───── 실제 앱 모양: 기본 메모지 ───── */
 .sheet {
   position: absolute; right: 88px; top: 64px; z-index: 11; width: 340px;
-  display: flex; flex-direction: column; background: #fff9df; color: #18181b;
+  display: flex; flex-direction: column; background: var(--sheet-bg, #fff9df); color: #18181b;
   border-radius: 4px; box-shadow: 0 18px 36px -20px #26203877, 0 0 0 1px #f0e3b0;
   animation: sheet-in .2s ease-out;
 }
 @keyframes sheet-in { from { transform: translateX(24px); opacity: 0; } }
 .sheet.folding { animation: fold .55s ease-in forwards; transform-origin: right top; }
 @keyframes fold { to { transform: translateX(60px) scale(.2); opacity: 0; } }
-.sheet-head { display: flex; align-items: center; gap: .5rem; height: 40px; padding: 0 .5rem 0 .8rem; color: #65532b; background: #f5df87; }
+.sheet-head { display: flex; align-items: center; gap: .5rem; height: 40px; padding: 0 .5rem 0 .8rem; color: var(--sheet-head-ink, #65532b); background: var(--sheet-head, #f5df87); }
 .sheet-icon { width: 22px; text-align: center; opacity: .8; }
 .sheet-title { flex: 1; font-weight: 600; font-size: .9375rem; }
 .sheet-fold { display: inline-flex; align-items: center; gap: 4px; padding: .25rem .55rem; font-size: .8125rem; font-weight: 600; color: #65532b; background: #fff4c6; border: 1px solid #e5cd6b; border-radius: 8px; }
@@ -309,7 +309,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .edge-zone { position: absolute; left: 0; top: 0; bottom: 0; width: 16px; z-index: 6; }
 .peek {
   position: absolute; left: 0; top: 18%; z-index: 8; width: 300px;
-  padding: 1rem 1.2rem; background: #fff9df; color: #65532b; border-radius: 0 16px 16px 0;
+  padding: 1rem 1.2rem; background: var(--sheet-bg, #fff9df); color: var(--sheet-ink, #65532b); border-radius: 0 16px 16px 0;
   box-shadow: 12px 14px 30px -18px #26203877; animation: slide .22s ease-out;
 }
 @keyframes slide { from { transform: translateX(-100%); } }
@@ -362,3 +362,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .peek-dots { display: flex; gap: 4px; }
 .peek-dots i { width: 6px; height: 6px; border-radius: 50%; background: #e5cd6b; }
 .peek-dots i.on { background: #65532b; }
+
+.pet-card q { margin-top: .4rem; font-size: .8125rem; line-height: 1.4; color: var(--ink); quotes: '“' '”'; }
+.choose { padding-bottom: 5.5rem; }
+.choose .sub { margin-bottom: 1.2rem; }
+.pet-card .sprite { --size: 84px; }
+.intro-pets { gap: 1.6rem; }
+.intro-pets .sprite { --size: 72px; }
+.note-tab.trash-ready { color: #fff; background: var(--bad); border-color: var(--bad); }

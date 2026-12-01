@@ -22,7 +22,7 @@
   <header class="hud" id="hud" hidden>
     <a class="hud-brand" href="../"><img src="../assets/icon-64.png" alt="" width="26" height="26">막내 서기의 회의록</a>
     <ol class="steps" id="steps" aria-label="진행 단계">
-      <li>메모 열기</li><li>접기</li><li>설정</li><li>캡처 · 마감</li><li>기습 질문</li>
+      <li>메모 열기</li><li>접기</li><li>설정</li><li>캡처 · 마감</li><li>기습 질문</li><li>마무리</li>
     </ol>
     <span class="score" id="score" aria-live="polite">0점</span>
     <button type="button" class="mute" id="mute" aria-pressed="false">펫 조용히</button>
@@ -35,7 +35,7 @@
     <h1>막내 서기의<br>회의록</h1>
     <p class="lede">오늘 주간 회의 서기는 나. 팀장님 말은 빠르고, 마감은 쏟아진다.<br>피킷 펫 비서와 함께 3분 회의를 살아남아 보세요.</p>
     <button type="button" class="btn primary big" id="start">회의실 들어가기</button>
-    <div class="intro-pets" aria-hidden="true"><span class="sprite" data-pet="mono-cat"></span><span class="sprite" data-pet="pastel-octopus"></span><span class="sprite" data-pet="vintage-teddy"></span><span class="sprite" data-pet="block-dino"></span></div>
+    <div class="intro-pets" id="intro-pets" aria-hidden="true"></div>
     <p class="fine">키보드로 하는 게임이에요. 소리는 나지 않아요.</p>
   </section>
 
@@ -43,12 +43,7 @@
   <section class="screen choose" data-for="choose">
     <h2>오늘 나를 도와줄 비서는?</h2>
     <p class="sub">고른 펫이 회의 내내 옆에서 메모를 챙겨 줘요.</p>
-    <div class="pets" role="group" aria-label="펫 고르기">
-      <button type="button" class="pet-card" data-pet="mono-cat"><span class="sprite" data-pet="mono-cat"></span><b>까망이</b><small>시크한 고양이</small></button>
-      <button type="button" class="pet-card" data-pet="pastel-octopus"><span class="sprite" data-pet="pastel-octopus"></span><b>문어</b><small>손이 여덟 개</small></button>
-      <button type="button" class="pet-card" data-pet="vintage-teddy"><span class="sprite" data-pet="vintage-teddy"></span><b>곰돌이</b><small>정장 입은 신사</small></button>
-      <button type="button" class="pet-card" data-pet="block-dino"><span class="sprite" data-pet="block-dino"></span><b>공룡</b><small>블록 조립 장인</small></button>
-    </div>
+    <div class="pets" id="pet-cards" role="group" aria-label="펫 고르기"></div>
   </section>
 
   <!-- 회의실 + 메모 (1, 2, 3, 5단계) -->
