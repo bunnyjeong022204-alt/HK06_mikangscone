@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>막내 서기의 회의록 · PeeKit</title>
+<meta name="description" content="입사 첫 주, 회의 서기를 맡았다. 피킷 펫 비서와 함께 3분 회의를 살아남아라.">
+<meta property="og:title" content="막내 서기의 회의록 · PeeKit">
+<meta property="og:description" content="팀장님 말은 빠르고 마감은 쏟아진다. 피킷과 함께 3분 회의를 살아남아라.">
+<meta name="theme-color" content="#e9e3f7">
+<link rel="icon" href="../assets/icon-64.png">
+<link rel="stylesheet" href="../assets/jua.css">
+<link rel="stylesheet" href="game.css">
+<script src="../config.js"></script>
+<script src="game.js" defer></script>
+</head>
+<body>
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MMKZMDTW" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+
+<main class="frame" id="frame" data-screen="intro">
+  <!-- 상단 바 -->
+  <header class="hud" id="hud" hidden>
+    <a class="hud-brand" href="../"><img src="../assets/icon-64.png" alt="" width="26" height="26">막내 서기의 회의록</a>
+    <ol class="steps" id="steps" aria-label="진행 단계">
+      <li>받아쓰기</li><li>정리</li><li>알람</li><li>마감</li><li>기습 질문</li>
+    </ol>
+    <span class="score" id="score" aria-live="polite">0점</span>
+    <button type="button" class="mute" id="mute" aria-pressed="false">펫 조용히</button>
+  </header>
+  <div class="timer" id="timer" hidden><i id="timer-bar"></i></div>
+
+  <!-- 시작 화면 -->
+  <section class="screen intro" data-for="intro">
+    <p class="badge">입사 4일 차</p>
+    <h1>막내 서기의<br>회의록</h1>
+    <p class="lede">오늘 주간 회의 서기는 나. 팀장님 말은 빠르고, 마감은 쏟아진다.<br>피킷 펫 비서와 함께 3분 회의를 살아남아 보세요.</p>
+    <button type="button" class="btn primary big" id="start">회의실 들어가기</button>
+    <div class="intro-pets" aria-hidden="true"><span class="sprite" data-pet="mono-cat"></span><span class="sprite" data-pet="pastel-octopus"></span><span class="sprite" data-pet="vintage-teddy"></span><span class="sprite" data-pet="block-dino"></span></div>
+    <p class="fine">키보드로 하는 게임이에요. 소리는 나지 않아요.</p>
+  </section>
+
+  <!-- 펫 고르기 -->
+  <section class="screen choose" data-for="choose">
+    <h2>오늘 나를 도와줄 비서는?</h2>
+    <p class="sub">고른 펫이 회의 내내 옆에서 메모를 챙겨 줘요.</p>
+    <div class="pets" role="group" aria-label="펫 고르기">
+      <button type="button" class="pet-card" data-pet="mono-cat"><span class="sprite" data-pet="mono-cat"></span><b>까망이</b><small>시크한 고양이</small></button>
+      <button type="button" class="pet-card" data-pet="pastel-octopus"><span class="sprite" data-pet="pastel-octopus"></span><b>문어</b><small>손이 여덟 개</small></button>
+      <button type="button" class="pet-card" data-pet="vintage-teddy"><span class="sprite" data-pet="vintage-teddy"></span><b>곰돌이</b><small>정장 입은 신사</small></button>
+      <button type="button" class="pet-card" data-pet="block-dino"><span class="sprite" data-pet="block-dino"></span><b>공룡</b><small>블록 조립 장인</small></button>
+    </div>
+  </section>
+
+  <!-- 회의실 + 메모 (1, 2, 3, 5단계) -->
+  <section class="screen meeting" data-for="meeting">
+    <div class="room">
+      <svg class="room-art" viewBox="0 0 640 400" aria-hidden="true">
+        <rect width="640" height="400" fill="#f4f0fb"/>
+        <rect y="250" width="640" height="150" fill="#e6def5"/>
+        <rect x="380" y="0" width="12" height="250" fill="#ece6f7"/>
+        <!-- 화면 -->
+        <rect x="40" y="38" width="250" height="150" rx="10" fill="#2f2a44"/>
+        <rect x="50" y="48" width="230" height="130" rx="6" fill="#fbfaff"/>
+        <text x="66" y="74" font-size="13" font-weight="700" fill="#2f2a44">주간 회의 · 신규 앱 런칭</text>
+        <rect x="66" y="128" width="22" height="34" rx="3" fill="#cfb8fb"/>
+        <rect x="96" y="112" width="22" height="50" rx="3" fill="#b593f8"/>
+        <rect x="126" y="96" width="22" height="66" rx="3" fill="#8f66ee"/>
+        <rect x="170" y="92" width="94" height="8" rx="4" fill="#e9e3f7"/>
+        <rect x="170" y="108" width="70" height="8" rx="4" fill="#e9e3f7"/>
+        <rect x="170" y="124" width="84" height="8" rx="4" fill="#f6d9c5"/>
+        <rect x="140" y="188" width="50" height="10" fill="#2f2a44"/>
+        <!-- 창밖 -->
+        <rect x="420" y="40" width="190" height="130" rx="8" fill="#dff0ec"/>
+        <circle cx="470" cy="160" r="30" fill="#bfe1d6"/><circle cx="560" cy="165" r="38" fill="#a9d6c7"/>
+        <!-- 팀장 -->
+        <g class="person" id="p-lead">
+          <rect x="312" y="150" width="66" height="96" rx="30" fill="#f3c3cf"/>
+          <circle cx="345" cy="124" r="26" fill="#f6d9c5"/>
+          <path d="M319 120c0-20 12-30 26-30s27 10 27 30c-6-8-18-10-28-10s-19 4-25 10z" fill="#3b3046"/>
+          <path d="M370 120c6 10 6 26 2 36" stroke="#3b3046" stroke-width="10" stroke-linecap="round" fill="none"/>
+          <circle cx="337" cy="128" r="2.6" fill="#3b3046"/><circle cx="353" cy="128" r="2.6" fill="#3b3046"/>
+          <path d="M340 137q5 4 10 0" stroke="#3b3046" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <rect x="340" y="168" width="10" height="16" rx="2" fill="#8fb4ff"/>
+        </g>
+        <!-- 테이블 -->
+        <path d="M30 300 L610 300 L640 400 L0 400 Z" fill="#fff"/>
+        <rect x="0" y="296" width="640" height="8" fill="#ddd3ef"/>
+        <!-- 선임 (왼쪽) -->
+        <g class="person" id="p-senior">
+          <rect x="70" y="250" width="70" height="70" rx="30" fill="#c9daf8"/>
+          <circle cx="105" cy="226" r="24" fill="#f6d9c5"/>
+          <path d="M81 222c0-18 10-27 24-27s24 9 24 27c-8-6-16-8-24-8s-16 2-24 8z" fill="#2c2738"/>
+          <circle cx="97" cy="230" r="2.4" fill="#2c2738"/><circle cx="113" cy="230" r="2.4" fill="#2c2738"/>
+        </g>
+        <!-- 대리 (오른쪽) -->
+        <g class="person" id="p-manager">
+          <rect x="480" y="250" width="70" height="70" rx="30" fill="#bfe1d6"/>
+          <circle cx="515" cy="226" r="24" fill="#f6d9c5"/>
+          <path d="M491 226c-2-22 10-32 24-32s26 10 24 32c-2-10-10-16-24-16s-22 6-24 16z" fill="#5a4636"/>
+          <circle cx="507" cy="230" r="2.4" fill="#2c2738"/><circle cx="523" cy="230" r="2.4" fill="#2c2738"/>
+        </g>
+        <!-- 테이블 위 소품 -->
+        <rect x="240" y="320" width="86" height="54" rx="6" fill="#ece8f6" transform="rotate(-6 283 347)"/>
+        <rect x="200" y="312" width="16" height="22" rx="4" fill="#fff" stroke="#ddd3ef" stroke-width="2"/>
+        <rect x="420" y="322" width="16" height="22" rx="4" fill="#fff" stroke="#ddd3ef" stroke-width="2"/>
+      </svg>
+      <p class="talk" id="talk" hidden><b id="talk-who"></b><span id="talk-text"></span></p>
+      <p class="mission" id="mission"></p>
+    </div>
+
+    <aside class="memo" id="memo">
+      <div class="memo-tab">업무</div>
+      <p class="memo-title">주간 회의</p>
+      <ol class="memo-lines" id="memo-lines"></ol>
+      <div class="ai" id="ai" hidden></div>
+      <div class="memo-foot" id="memo-foot"></div>
+    </aside>
+
+    <!-- 가장자리 미리보기용 (5단계) -->
+    <div class="edge-zone" id="edge-zone" hidden></div>
+    <button type="button" class="bookmark" id="bookmark" hidden>회의 메모</button>
+    <aside class="peek" id="peek" hidden aria-label="최근 메모 미리보기"></aside>
+  </section>
+
+  <!-- 바탕화면 (4단계) -->
+  <section class="screen desktop" data-for="desktop">
+    <div class="clock-card" id="clock-card"><small>일주일 뒤</small><b>12월 8일 화요일 오후 2:00</b></div>
+    <div class="window mail">
+      <div class="win-bar"><i></i><i></i><i></i><span>받은 메일함</span></div>
+      <p class="win-hint">안 읽은 메일(굵은 글씨)을 눌러서 정리하세요.</p>
+      <ul class="mails" id="mails"></ul>
+    </div>
+    <button type="button" class="toast" id="toast" hidden>
+      <img src="../assets/icon-64.png" alt="" width="28" height="28">
+      <span><b>PeeKit</b>‘시안 제출’ 마감 1시간 전이에요</span>
+    </button>
+  </section>
+
+  <!-- 결과 -->
+  <section class="screen result" data-for="result">
+    <div class="certificate">
+      <p class="badge">회의 결과</p>
+      <h2 id="rank-title"></h2>
+      <p class="rank-line" id="rank-line"></p>
+      <p class="total"><b id="total">0</b>점</p>
+      <dl class="stats" id="stats"></dl>
+    </div>
+    <div class="after">
+      <div class="ask" id="ask">
+        <p>실제로 메모는 주로 언제 하세요?</p>
+        <div class="ask-opts">
+          <button type="button" data-slot="morning">출근 직후</button>
+          <button type="button" data-slot="lunch">점심 전후</button>
+          <button type="button" data-slot="evening">퇴근 전</button>
+          <button type="button" data-slot="night">밤</button>
+        </div>
+      </div>
+      <p class="pitch">방금 한 일을 실제 바탕화면에서 피킷이 해 줘요. 메모를 접으면 정리하고, 날짜를 찾아 알람을 잡고, 시간이 되면 펫이 먼저 알려줘요.</p>
+      <div class="cta">
+        <a class="btn primary" id="get-app" href="../#download">피킷 받으러 가기</a>
+        <button type="button" class="btn" id="share">결과 공유하기</button>
+        <button type="button" class="btn ghost" id="retry">다시 하기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 펫 -->
+  <div class="floor" id="floor" aria-hidden="true">
+    <div class="walker" id="walker"><p class="bubble" id="bubble" hidden></p><span class="sprite big" id="pet"></span></div>
+  </div>
+  <p class="sr-only" aria-live="polite" id="voice"></p>
+</main>
+
+<div class="phone" id="phone" hidden>
+  <img src="../assets/icon-180.png" alt="" width="88" height="88">
+  <h1>막내 서기의 회의록</h1>
+  <p>키보드로 하는 게임이라 PC에서 할 수 있어요. 링크를 복사해서 컴퓨터에서 열어 주세요.</p>
+  <button type="button" class="btn primary" id="phone-copy">링크 복사</button>
+</div>
+</body>
+</html>
