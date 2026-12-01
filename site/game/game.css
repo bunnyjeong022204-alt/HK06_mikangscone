@@ -225,7 +225,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .total { margin: 1rem 0; font: 400 1.4rem/1 var(--display); }
 .total b { font-size: 3.6rem; color: var(--violet); }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1.25rem; margin: 0; text-align: left; }
-.stats div { padding: .55rem .8rem; background: #fff; border-radius: 12px; }
+.stats div { padding: .6rem 0 .2rem; border-top: 1px solid #ecdccb; }
 .stats dt { font-size: .8125rem; color: var(--muted); }
 .stats dd { margin: 0; font-weight: 700; }
 .after { flex: 1; display: flex; flex-direction: column; gap: 1.25rem; }
